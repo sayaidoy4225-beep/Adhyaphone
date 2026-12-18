@@ -6,11 +6,8 @@ import {
   ShoppingCart,
   FileText,
   ShieldCheck,
-  Users,
-  UserCheck,
   Wallet,
   BarChart3,
-  Boxes,
   Settings,
   LogOut,
   Menu,
@@ -47,6 +44,84 @@ function getToday() {
   return new Date().toISOString().split("T")[0];
 }
 
+function handlePrintInvoice(inv) {
+  const htmlContent =
+    "<html><head><title>" +
+    inv.invoiceNo +
+    "</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:8px;border-bottom:1px solid #ddd}</style></head><body>" +
+    "<h2>Adhya Phone</h2>" +
+    "<div>No. Invoice: <b>" +
+    inv.invoiceNo +
+    "</b> | Tanggal: " +
+    inv.date +
+    "</div>" +
+    "<table>" +
+    "<tr><td>Model iPhone</td><td><b>" +
+    inv.model +
+    "</b></td></tr>" +
+    "<tr><td>IMEI</td><td>" +
+    inv.imei +
+    "</td></tr>" +
+    "<tr><td>Pembeli</td><td>" +
+    inv.customerName +
+    " (" +
+    inv.customerPhone +
+    ")</td></tr>" +
+    "<tr><td>Garansi</td><td>" +
+    inv.warrantyDays +
+    " Hari</td></tr>" +
+    "<tr><td>Total Bayar</td><td><b>" +
+    formatRupiah(inv.price) +
+    "</b></td></tr>" +
+    "</table>" +
+    "<script>window.onload=function(){window.print();}</script>" +
+    "</body></html>";
+
+  const printWin = window.open("", "_blank");
+  if (printWin) {
+    printWin.document.open();
+    printWin.document.write(htmlContent);
+    printWin.document.close();
+  }
+}
+
+function handleSendWA(inv) {
+  const cleanPhone = String(inv.customerPhone || "").replace(/\D/g, "");
+  const waPhone = cleanPhone.startsWith("0")
+    ? "62" + cleanPhone.slice(1)
+    : cleanPhone;
+
+  const message =
+    "Halo " +
+    inv.customerName +
+    ", berikut detail Invoice dari *Adhya Phone*:%0A" +
+    "No. Invoice: *" +
+    inv.invoiceNo +
+    "*%0A" +
+    "Tanggal: " +
+    inv.date +
+    "%0A" +
+    "Unit: " +
+    inv.model +
+    "%0A" +
+    "IMEI: " +
+    inv.imei +
+    "%0A" +
+    "Total: *" +
+    formatRupiah(inv.price) +
+    "*%0A" +
+    "Garansi: " +
+    inv.warrantyDays +
+    " Hari%0A" +
+    "Terima kasih sudah belanja di Adhya Phone.";
+
+  const url = waPhone
+    ? "https://wa.me/" + waPhone + "?text=" + message
+    : "https://wa.me/?text=" + message;
+
+  window.open(url, "_blank");
+}
+
 export default function App() {
   const [data, setData] = useState(function () {
     try {
@@ -69,7 +144,6 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState("");
 
-  // Form states
   const [unitForm, setUnitForm] = useState({
     model: "",
     storage: "128GB",
@@ -414,7 +488,6 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#111111] flex">
-      {/* Sidebar Mobile Overlay */}
       {sidebarOpen && (
         <div
           className="fixed inset-0 bg-black/40 z-30 md:hidden"
@@ -424,7 +497,6 @@ export default function App() {
         />
       )}
 
-      {/* Sidebar */}
       <aside
         className={
           "fixed md:static inset-y-0 left-0 z-40 w-64 bg-white border-r border-gray-200 flex flex-col transform transition-transform duration-200 " +
@@ -489,9 +561,7 @@ export default function App() {
         </div>
       </aside>
 
-      {/* Main Content */}
       <div className="flex-1 flex flex-col min-w-0">
-        {/* Topbar */}
         <header className="bg-white border-b border-gray-200 px-4 py-3 flex items-center justify-between gap-3 sticky top-0 z-20">
           <div className="flex items-center gap-3 flex-1 min-w-0">
             <button
@@ -526,7 +596,6 @@ export default function App() {
           </button>
         </header>
 
-        {/* Toast */}
         {toast && (
           <div className="fixed bottom-4 right-4 z-50 bg-black text-white px-4 py-2.5 rounded-xl shadow-lg text-sm flex items-center gap-2">
             <CheckCircle2 className="w-4 h-4 text-green-400" />
@@ -534,7 +603,6 @@ export default function App() {
           </div>
         )}
 
-        {/* Content Area */}
         <main className="flex-1 p-4 md:p-6 max-w-6xl w-full mx-auto">
           {activeTab === "dashboard" && (
             <div className="space-y-6">
@@ -893,6 +961,7 @@ export default function App() {
                         <th className="pb-2">Pembeli</th>
                         <th className="pb-2">Garansi</th>
                         <th className="pb-2 text-right">Total</th>
+                        <th className="pb-2 text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -906,6 +975,26 @@ export default function App() {
                             <td className="py-2">{inv.warrantyDays} Hari</td>
                             <td className="py-2 text-right font-semibold">
                               {formatRupiah(inv.price)}
+                            </td>
+                            <td className="py-2 text-right space-x-2 whitespace-nowrap">
+                              <button
+                                type="button"
+                                onClick={function () {
+                                  handlePrintInvoice(inv);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
+                              >
+                                Cetak
+                              </button>
+                              <button
+                                type="button"
+                                onClick={function () {
+                                  handleSendWA(inv);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-green-600 text-white hover:bg-green-700 text-xs font-medium"
+                              >
+                                Kirim WA
+                              </button>
                             </td>
                           </tr>
                         );
