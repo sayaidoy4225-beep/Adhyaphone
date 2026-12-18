@@ -6,8 +6,11 @@ import {
   ShoppingCart,
   FileText,
   ShieldCheck,
+  Users,
+  UserCheck,
   Wallet,
   BarChart3,
+  Boxes,
   Settings,
   LogOut,
   Menu,
@@ -67,6 +70,9 @@ function handlePrintInvoice(inv) {
     " (" +
     inv.customerPhone +
     ")</td></tr>" +
+    "<tr><td>Pembayaran</td><td>" +
+    (inv.paymentMethod || "-") +
+    "</td></tr>" +
     "<tr><td>Garansi</td><td>" +
     inv.warrantyDays +
     " Hari</td></tr>" +
@@ -106,6 +112,9 @@ function handleSendWA(inv) {
     "%0A" +
     "IMEI: " +
     inv.imei +
+    "%0A" +
+    "Pembayaran: " +
+    (inv.paymentMethod || "-") +
     "%0A" +
     "Total: *" +
     formatRupiah(inv.price) +
@@ -165,6 +174,19 @@ export default function App() {
     warrantyDays: "30",
   });
 
+  const [supplierForm, setSupplierForm] = useState({
+    name: "",
+    phone: "",
+    origin: "",
+    note: "",
+  });
+
+  const [customerForm, setCustomerForm] = useState({
+    name: "",
+    phone: "",
+    note: "",
+  });
+
   const [financeForm, setFinanceForm] = useState({
     type: "Pemasukan",
     category: "Lainnya",
@@ -172,6 +194,7 @@ export default function App() {
     note: "",
   });
 
+  const [opnameCheckedIds, setOpnameCheckedIds] = useState([]);
   const [newPin, setNewPin] = useState("");
 
   useEffect(
@@ -212,6 +235,7 @@ export default function App() {
       setIsLoggedIn(true);
       setLoginError("");
       setPinInput("");
+      addLog("Login ke sistem Adhya Phone.");
     } else {
       setLoginError("PIN salah. Gunakan PIN yang benar.");
     }
@@ -228,6 +252,7 @@ export default function App() {
       buyPrice: Number(unitForm.buyPrice) || 0,
       sellPrice: Number(unitForm.sellPrice) || 0,
       qcPassed: false,
+      qcNotes: "",
       createdAt: getToday(),
     });
     setData(function (prev) {
@@ -251,6 +276,9 @@ export default function App() {
   }
 
   function handleDeleteUnit(id) {
+    const target = data.units.find(function (u) {
+      return u.id === id;
+    });
     setData(function (prev) {
       return Object.assign({}, prev, {
         units: prev.units.filter(function (u) {
@@ -258,6 +286,9 @@ export default function App() {
         }),
       });
     });
+    if (target) {
+      addLog("Hapus unit: " + target.model + " (" + target.imei + ")");
+    }
     showToast("Unit dihapus.");
   }
 
@@ -266,12 +297,14 @@ export default function App() {
       return Object.assign({}, prev, {
         units: prev.units.map(function (u) {
           if (u.id === id) {
-            return Object.assign({}, u, { qcPassed: !u.qcPassed });
+            const nextStatus = !u.qcPassed;
+            return Object.assign({}, u, { qcPassed: nextStatus });
           }
           return u;
         }),
       });
     });
+    addLog("Update status QC unit " + id);
   }
 
   function handleCreateSale(e) {
@@ -286,6 +319,7 @@ export default function App() {
     const salePrice = Number(saleForm.price) || selectedUnit.sellPrice || 0;
     const profit = salePrice - (Number(selectedUnit.buyPrice) || 0);
     const invNo = "INV-" + String(Date.now()).slice(-6);
+    const days = Number(saleForm.warrantyDays) || 0;
 
     const newSale = {
       id: "SALE-" + Date.now(),
@@ -299,14 +333,34 @@ export default function App() {
       buyPrice: selectedUnit.buyPrice,
       price: salePrice,
       profit: profit,
-      paymentMethod: saleForm.paymentMethod,
-      warrantyDays: Number(saleForm.warrantyDays) || 0,
+      paymentMethod: saleForm.paymentMethod || "Transfer",
+      warrantyDays: days,
+      warrantyStatus: "Aktif",
     };
+
+    const newCustomer =
+      saleForm.customerName &&
+      !data.customers.some(function (c) {
+        return (
+          c.name.toLowerCase() === saleForm.customerName.trim().toLowerCase()
+        );
+      })
+        ? {
+            id: "CUST-" + Date.now(),
+            name: saleForm.customerName.trim(),
+            phone: saleForm.customerPhone || "-",
+            note: "Pembeli " + selectedUnit.model + " (" + invNo + ")",
+          }
+        : null;
 
     setData(function (prev) {
       return Object.assign({}, prev, {
         sales: [newSale].concat(prev.sales),
         invoices: [newSale].concat(prev.invoices),
+        warranties: [newSale].concat(prev.warranties || []),
+        customers: newCustomer
+          ? [newCustomer].concat(prev.customers || [])
+          : prev.customers || [],
         units: prev.units.map(function (u) {
           if (u.id === selectedUnit.id) {
             return Object.assign({}, u, { status: "Terjual" });
@@ -315,6 +369,7 @@ export default function App() {
         }),
       });
     });
+
     addLog("Penjualan " + invNo + " - " + selectedUnit.model);
     setSaleForm({
       unitId: "",
@@ -325,6 +380,88 @@ export default function App() {
       warrantyDays: "30",
     });
     showToast("Transaksi berhasil dicatat: " + invNo);
+  }
+
+  function handleToggleWarrantyClaim(id) {
+    setData(function (prev) {
+      const list = prev.warranties && prev.warranties.length > 0 ? prev.warranties : prev.invoices;
+      const updated = list.map(function (w) {
+        if (w.id === id) {
+          const nextSt = w.warrantyStatus === "Diklaim" ? "Aktif" : "Diklaim";
+          return Object.assign({}, w, { warrantyStatus: nextSt });
+        }
+        return w;
+      });
+      return Object.assign({}, prev, { warranties: updated });
+    });
+    showToast("Status garansi diperbarui.");
+  }
+
+  function handleAddSupplier(e) {
+    e.preventDefault();
+    if (!supplierForm.name) {
+      showToast("Nama supplier wajib diisi.");
+      return;
+    }
+    const item = {
+      id: "SUP-" + Date.now(),
+      name: supplierForm.name,
+      phone: supplierForm.phone || "-",
+      origin: supplierForm.origin || "-",
+      note: supplierForm.note || "-",
+    };
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        suppliers: [item].concat(prev.suppliers || []),
+      });
+    });
+    addLog("Tambah supplier: " + item.name);
+    setSupplierForm({ name: "", phone: "", origin: "", note: "" });
+    showToast("Supplier disimpan.");
+  }
+
+  function handleDeleteSupplier(id) {
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        suppliers: (prev.suppliers || []).filter(function (s) {
+          return s.id !== id;
+        }),
+      });
+    });
+    showToast("Supplier dihapus.");
+  }
+
+  function handleAddCustomer(e) {
+    e.preventDefault();
+    if (!customerForm.name) {
+      showToast("Nama pelanggan wajib diisi.");
+      return;
+    }
+    const item = {
+      id: "CUST-" + Date.now(),
+      name: customerForm.name,
+      phone: customerForm.phone || "-",
+      note: customerForm.note || "-",
+    };
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        customers: [item].concat(prev.customers || []),
+      });
+    });
+    addLog("Tambah pelanggan: " + item.name);
+    setCustomerForm({ name: "", phone: "", note: "" });
+    showToast("Pelanggan disimpan.");
+  }
+
+  function handleDeleteCustomer(id) {
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        customers: (prev.customers || []).filter(function (c) {
+          return c.id !== id;
+        }),
+      });
+    });
+    showToast("Pelanggan dihapus.");
   }
 
   function handleAddFinance(e) {
@@ -346,6 +483,7 @@ export default function App() {
         finances: [entry].concat(prev.finances),
       });
     });
+    addLog("Catat " + entry.type + ": " + formatRupiah(entry.amount));
     setFinanceForm({
       type: "Pemasukan",
       category: "Lainnya",
@@ -372,7 +510,19 @@ export default function App() {
   function handleResetAllData() {
     localStorage.removeItem(STORAGE_KEY);
     setData(EMPTY_DATA);
+    setOpnameCheckedIds([]);
     showToast("Semua data berhasil direset ke nol.");
+  }
+
+  function toggleOpnameItem(id) {
+    setOpnameCheckedIds(function (prev) {
+      if (prev.includes(id)) {
+        return prev.filter(function (item) {
+          return item !== id;
+        });
+      }
+      return prev.concat(id);
+    });
   }
 
   const availableUnits = useMemo(
@@ -426,6 +576,11 @@ export default function App() {
     [data.units, searchQuery]
   );
 
+  const warrantyList =
+    data.warranties && data.warranties.length > 0
+      ? data.warranties
+      : data.invoices;
+
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "stok", label: "Stok iPhone", icon: Smartphone },
@@ -433,8 +588,11 @@ export default function App() {
     { id: "kasir", label: "Kasir & Jual", icon: ShoppingCart },
     { id: "invoice", label: "Invoice", icon: FileText },
     { id: "garansi", label: "Garansi", icon: ShieldCheck },
+    { id: "supplier", label: "Supplier", icon: Users },
+    { id: "pelanggan", label: "Pelanggan", icon: UserCheck },
     { id: "keuangan", label: "Keuangan", icon: Wallet },
     { id: "laporan", label: "Laporan", icon: BarChart3 },
+    { id: "opname", label: "Stock Opname", icon: Boxes },
     { id: "pengaturan", label: "Pengaturan & Log", icon: Settings },
   ];
 
@@ -701,7 +859,9 @@ export default function App() {
                   placeholder="Model (mis. iPhone 13 128GB)"
                   value={unitForm.model}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { model: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { model: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -710,7 +870,9 @@ export default function App() {
                   placeholder="IMEI"
                   value={unitForm.imei}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { imei: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { imei: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -719,7 +881,9 @@ export default function App() {
                   placeholder="Warna"
                   value={unitForm.color}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { color: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { color: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -728,7 +892,9 @@ export default function App() {
                   placeholder="Battery Health (%)"
                   value={unitForm.battery}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { battery: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { battery: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -737,7 +903,9 @@ export default function App() {
                   placeholder="Harga Beli (Modal)"
                   value={unitForm.buyPrice}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { buyPrice: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { buyPrice: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -746,7 +914,9 @@ export default function App() {
                   placeholder="Harga Jual"
                   value={unitForm.sellPrice}
                   onChange={function (e) {
-                    setUnitForm(Object.assign({}, unitForm, { sellPrice: e.target.value }));
+                    setUnitForm(
+                      Object.assign({}, unitForm, { sellPrice: e.target.value })
+                    );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
@@ -822,6 +992,9 @@ export default function App() {
           {activeTab === "qc" && (
             <div className="space-y-4">
               <h2 className="text-xl font-bold">Checklist QC Unit</h2>
+              <p className="text-xs text-gray-500">
+                Cek LCD/True Tone, Face ID/Touch ID, kamera, sinyal/IMEI, speaker, dan Battery Health sebelum dijual.
+              </p>
               <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
                 {data.units.length === 0 ? (
                   <p className="text-sm text-gray-400 py-6 text-center">
@@ -837,7 +1010,8 @@ export default function App() {
                         <div>
                           <div className="font-medium text-sm">{u.model}</div>
                           <div className="text-xs text-gray-500">
-                            IMEI: {u.imei} | BH: {u.battery}%
+                            IMEI: {u.imei} | BH: {u.battery}% | Warna:{" "}
+                            {u.color || "-"}
                           </div>
                         </div>
                         <button
@@ -904,22 +1078,56 @@ export default function App() {
                   value={saleForm.customerName}
                   onChange={function (e) {
                     setSaleForm(
-                      Object.assign({}, saleForm, { customerName: e.target.value })
+                      Object.assign({}, saleForm, {
+                        customerName: e.target.value,
+                      })
                     );
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
                 <input
                   type="text"
-                  placeholder="No. HP / WhatsApp Pembeli"
+                  placeholder="No. HP / WhatsApp Pembeli (mis. 0812...)"
                   value={saleForm.customerPhone}
                   onChange={function (e) {
                     setSaleForm(
-                      Object.assign({}, saleForm, { customerPhone: e.target.value })
+                      Object.assign({}, saleForm, {
+                        customerPhone: e.target.value,
+                      })
                     );
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <select
+                    value={saleForm.paymentMethod}
+                    onChange={function (e) {
+                      setSaleForm(
+                        Object.assign({}, saleForm, {
+                          paymentMethod: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  >
+                    <option value="Transfer">Transfer Bank</option>
+                    <option value="QRIS">QRIS</option>
+                    <option value="Cash">Tunai / Cash</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Garansi (hari)"
+                    value={saleForm.warrantyDays}
+                    onChange={function (e) {
+                      setSaleForm(
+                        Object.assign({}, saleForm, {
+                          warrantyDays: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                </div>
                 <input
                   type="number"
                   placeholder="Harga Deal"
@@ -941,15 +1149,13 @@ export default function App() {
             </div>
           )}
 
-          {(activeTab === "invoice" || activeTab === "garansi") && (
+          {activeTab === "invoice" && (
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">
-                {activeTab === "invoice" ? "Daftar Invoice" : "Data Garansi"}
-              </h2>
+              <h2 className="text-xl font-bold">Daftar Invoice</h2>
               <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
                 {data.invoices.length === 0 ? (
                   <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada invoice atau data garansi.
+                    Belum ada invoice.
                   </p>
                 ) : (
                   <table className="w-full text-sm">
@@ -1006,6 +1212,234 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === "garansi" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">Data Garansi</h2>
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                {warrantyList.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada data garansi.
+                  </p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 border-b">
+                        <th className="pb-2">Invoice</th>
+                        <th className="pb-2">Model & IMEI</th>
+                        <th className="pb-2">Pembeli</th>
+                        <th className="pb-2">Masa</th>
+                        <th className="pb-2">Status</th>
+                        <th className="pb-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {warrantyList.map(function (w) {
+                        const st = w.warrantyStatus || "Aktif";
+                        return (
+                          <tr key={w.id} className="border-b last:border-0">
+                            <td className="py-2 font-medium">{w.invoiceNo}</td>
+                            <td className="py-2">
+                              <div>{w.model}</div>
+                              <div className="text-xs text-gray-500">
+                                {w.imei}
+                              </div>
+                            </td>
+                            <td className="py-2">{w.customerName}</td>
+                            <td className="py-2">{w.warrantyDays} Hari</td>
+                            <td className="py-2">
+                              <span
+                                className={
+                                  "px-2 py-0.5 rounded-full text-xs font-medium " +
+                                  (st === "Aktif"
+                                    ? "bg-green-100 text-green-700"
+                                    : "bg-amber-100 text-amber-700")
+                                }
+                              >
+                                {st}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right">
+                              <button
+                                type="button"
+                                onClick={function () {
+                                  handleToggleWarrantyClaim(w.id);
+                                }}
+                                className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
+                              >
+                                {st === "Aktif" ? "Tandai Klaim" : "Aktifkan"}
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "supplier" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">Supplier</h2>
+              <form
+                onSubmit={handleAddSupplier}
+                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
+              >
+                <input
+                  type="text"
+                  placeholder="Nama Supplier / Toko"
+                  value={supplierForm.name}
+                  onChange={function (e) {
+                    setSupplierForm(
+                      Object.assign({}, supplierForm, { name: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="No. WA / Kontak"
+                  value={supplierForm.phone}
+                  onChange={function (e) {
+                    setSupplierForm(
+                      Object.assign({}, supplierForm, { phone: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Asal / Kota"
+                  value={supplierForm.origin}
+                  onChange={function (e) {
+                    setSupplierForm(
+                      Object.assign({}, supplierForm, {
+                        origin: e.target.value,
+                      })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <button
+                  type="submit"
+                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                >
+                  Tambah Supplier
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                {(data.suppliers || []).length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada data supplier.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {(data.suppliers || []).map(function (s) {
+                      return (
+                        <div
+                          key={s.id}
+                          className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
+                        >
+                          <div>
+                            <div className="font-medium">{s.name}</div>
+                            <div className="text-xs text-gray-500">
+                              {s.phone} | {s.origin}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={function () {
+                              handleDeleteSupplier(s.id);
+                            }}
+                            className="text-red-500 p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "pelanggan" && (
+            <div className="space-y-4">
+              <h2 className="text-xl font-bold">Pelanggan</h2>
+              <form
+                onSubmit={handleAddCustomer}
+                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+              >
+                <input
+                  type="text"
+                  placeholder="Nama Pelanggan"
+                  value={customerForm.name}
+                  onChange={function (e) {
+                    setCustomerForm(
+                      Object.assign({}, customerForm, { name: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="No. WhatsApp"
+                  value={customerForm.phone}
+                  onChange={function (e) {
+                    setCustomerForm(
+                      Object.assign({}, customerForm, { phone: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <button
+                  type="submit"
+                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                >
+                  Tambah Pelanggan
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                {(data.customers || []).length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada data pelanggan.
+                  </p>
+                ) : (
+                  <div className="space-y-2">
+                    {(data.customers || []).map(function (c) {
+                      return (
+                        <div
+                          key={c.id}
+                          className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
+                        >
+                          <div>
+                            <div className="font-medium">{c.name}</div>
+                            <div className="text-xs text-gray-500">
+                              {c.phone} | {c.note}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={function () {
+                              handleDeleteCustomer(c.id);
+                            }}
+                            className="text-red-500 p-1"
+                          >
+                            <Trash2 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeTab === "keuangan" && (
             <div className="space-y-4">
               <h2 className="text-xl font-bold">Keuangan</h2>
@@ -1031,7 +1465,9 @@ export default function App() {
                   value={financeForm.amount}
                   onChange={function (e) {
                     setFinanceForm(
-                      Object.assign({}, financeForm, { amount: e.target.value })
+                      Object.assign({}, financeForm, {
+                        amount: e.target.value,
+                      })
                     );
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
@@ -1103,6 +1539,10 @@ export default function App() {
                   <span className="font-bold">{data.units.length} Unit</span>
                 </div>
                 <div className="flex justify-between">
+                  <span className="text-gray-600">Unit Tersedia</span>
+                  <span className="font-bold">{availableUnits.length} Unit</span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-gray-600">Total Penjualan</span>
                   <span className="font-bold">{data.sales.length} Transaksi</span>
                 </div>
@@ -1116,6 +1556,58 @@ export default function App() {
                     {formatRupiah(totalProfit)}
                   </span>
                 </div>
+              </div>
+            </div>
+          )}
+
+          {activeTab === "opname" && (
+            <div className="space-y-4">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-bold">Stock Opname</h2>
+                  <p className="text-xs text-gray-500">
+                    Cocokkan fisik unit tersedia di etalase/lemari: {opnameCheckedIds.length} /{" "}
+                    {availableUnits.length} unit cocok
+                  </p>
+                </div>
+              </div>
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                {availableUnits.length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada unit tersedia untuk di-opname.
+                  </p>
+                ) : (
+                  availableUnits.map(function (u) {
+                    const checked = opnameCheckedIds.includes(u.id);
+                    return (
+                      <div
+                        key={u.id}
+                        className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
+                      >
+                        <div>
+                          <div className="font-medium text-sm">{u.model}</div>
+                          <div className="text-xs text-gray-500">
+                            IMEI: {u.imei}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={function () {
+                            toggleOpnameItem(u.id);
+                          }}
+                          className={
+                            "px-3 py-1.5 rounded-xl text-xs font-semibold " +
+                            (checked
+                              ? "bg-green-100 text-green-700"
+                              : "bg-gray-100 text-gray-700")
+                          }
+                        >
+                          {checked ? "Cocok (Fisik Ada)" : "Cek Fisik"}
+                        </button>
+                      </div>
+                    );
+                  })
+                )}
               </div>
             </div>
           )}
@@ -1152,16 +1644,42 @@ export default function App() {
                   Reset Semua Data
                 </div>
                 <p className="text-xs text-gray-500">
-                  Menghapus seluruh stok, penjualan, invoice, dan catatan keuangan
-                  di browser ini.
+                  Menghapus seluruh stok, penjualan, invoice, garansi, supplier,
+                  pelanggan, keuangan, dan log di browser ini.
                 </p>
                 <button
+                  type="button"
                   onClick={handleResetAllData}
                   className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2"
                 >
                   <RefreshCw className="w-4 h-4" />
                   Hapus & Reset ke Nol
                 </button>
+              </div>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                <div className="font-semibold text-sm">Log Aktivitas</div>
+                {(data.logs || []).length === 0 ? (
+                  <p className="text-xs text-gray-400 py-4 text-center">
+                    Belum ada log aktivitas.
+                  </p>
+                ) : (
+                  <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                    {(data.logs || []).map(function (l) {
+                      return (
+                        <div
+                          key={l.id}
+                          className="flex items-center justify-between border-b last:border-0 pb-1.5"
+                        >
+                          <span>{l.action}</span>
+                          <span className="text-gray-400 shrink-0 ml-2">
+                            {l.date}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             </div>
           )}
