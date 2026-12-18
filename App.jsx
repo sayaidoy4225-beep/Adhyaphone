@@ -167,7 +167,7 @@ const exportToCSV = (filename, headers, rows) => {
   try {
     const safeCell = (val) => {
       const text = String(val ?? '').replace(/"/g, '""');
-      return `"${text}"`;
+            return '"' + text + '"';
     };
     const csvContent = [
       headers.map(safeCell).join(','),
