@@ -165,13 +165,13 @@ const DEFAULT_SETTINGS = {
 
 const exportToCSV = (filename, headers, rows) => {
   try {
+    const safeCell = (val) => {
+      const text = String(val ?? '').replace(/"/g, '""');
+      return `"${text}"`;
+    };
     const csvContent = [
-      headers.join(','),
-      ...rows.map((r) =>
-        r
-          .map((cell) => `"${String(cell ?? '').replace(/"/g, '""')}"`)
-          .join(',')
-      ),
+      headers.map(safeCell).join(','),
+      ...rows.map((r) => r.map(safeCell).join(',')),
     ].join('\n');
     const blob = new Blob(['\uFEFF' + csvContent], {
       type: 'text/csv;charset=utf-8;',
@@ -184,6 +184,7 @@ const exportToCSV = (filename, headers, rows) => {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
+
   } catch (err) {
     console.error('Export CSV gagal:', err);
   }
