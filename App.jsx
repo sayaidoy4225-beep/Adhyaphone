@@ -129,6 +129,14 @@ function handlePrintInvoice(inv, storeInfo) {
       "</b>.</div></div></div>"
     : "";
 
+  const dpAmount = Number(inv.dpAmount) || 0;
+  const dpRow =
+    dpAmount > 0
+      ? "<tr><td>Potongan DP Pre-Order</td><td style='font-size:12px;color:#6b7280'>DP Masuk</td><td class='num' style='color:#16a34a'>- " +
+        formatRupiah(dpAmount) +
+        "</td></tr>"
+      : "";
+
   const tradeInRow = inv.tradeInModel
     ? "<tr><td>Tukar Tambah: " +
       inv.tradeInModel +
@@ -140,6 +148,7 @@ function handlePrintInvoice(inv, storeInfo) {
     : "";
 
   const endDate = getWarrantyEndDate(inv.date, inv.warrantyDays);
+  const finalPaid = inv.netPaid != null ? inv.netPaid : inv.price;
 
   const htmlContent =
     "<html><head><title>" +
@@ -229,12 +238,15 @@ function handlePrintInvoice(inv, storeInfo) {
     "<td class='num'><b>" +
     formatRupiah(inv.price) +
     "</b></td></tr>" +
+    dpRow +
     tradeInRow +
     "</tbody></table>" +
     "<div class='total-box'>" +
-    "<div style='font-size:13px;font-weight:600;color:#374151'>Total Dibayar Pembeli</div>" +
+    "<div style='font-size:13px;font-weight:600;color:#374151'>" +
+    (dpAmount > 0 ? "Sisa Pelunasan Dibayar" : "Total Dibayar Pembeli") +
+    "</div>" +
     "<div class='total-val'>" +
-    formatRupiah(inv.netPaid != null ? inv.netPaid : inv.price) +
+    formatRupiah(finalPaid) +
     "</div></div>" +
     photoHtml +
     "<div class='terms'>" +
@@ -260,6 +272,10 @@ function handleSendWA(inv, storeInfo) {
 
   const endDate = getWarrantyEndDate(inv.date, inv.warrantyDays);
   const net = inv.netPaid != null ? inv.netPaid : inv.price;
+  const dpAmount = Number(inv.dpAmount) || 0;
+
+  const dpLine =
+    dpAmount > 0 ? "Potongan DP: -" + formatRupiah(dpAmount) + "%0A" : "";
 
   const message =
     "Halo " +
@@ -279,6 +295,13 @@ function handleSendWA(inv, storeInfo) {
     "IMEI: " +
     inv.imei +
     "%0A" +
+    "Harga Unit: " +
+    formatRupiah(inv.price) +
+    "%0A" +
+    dpLine +
+    (inv.tradeInValue
+      ? "Tukar Tambah: -" + formatRupiah(inv.tradeInValue) + "%0A"
+      : "") +
     "Total Bayar: *" +
     formatRupiah(net) +
     "*%0A" +
@@ -338,6 +361,7 @@ export default function App() {
     customerName: "",
     customerPhone: "",
     price: "",
+    dpAmount: "",
     paymentMethod: "Transfer",
     warrantyDays: "30",
     buyerPhoto: "",
@@ -528,10 +552,11 @@ export default function App() {
     }
 
     const salePrice = Number(saleForm.price) || selectedUnit.sellPrice || 0;
+    const dpVal = Number(saleForm.dpAmount) || 0;
     const tradeVal = saleForm.isTradeIn
       ? Number(saleForm.tradeInValue) || 0
       : 0;
-    const netPaid = Math.max(0, salePrice - tradeVal);
+    const netPaid = Math.max(0, salePrice - dpVal - tradeVal);
     const profit = salePrice - (Number(selectedUnit.buyPrice) || 0);
     const invNo = "INV-" + String(Date.now()).slice(-6);
     const days = Number(saleForm.warrantyDays) || 0;
@@ -549,6 +574,7 @@ export default function App() {
       customerPhone: saleForm.customerPhone || "-",
       buyPrice: selectedUnit.buyPrice,
       price: salePrice,
+      dpAmount: dpVal,
       netPaid: netPaid,
       profit: profit,
       paymentMethod: saleForm.paymentMethod || "Transfer",
@@ -631,6 +657,7 @@ export default function App() {
       customerName: "",
       customerPhone: "",
       price: "",
+      dpAmount: "",
       paymentMethod: "Transfer",
       warrantyDays: "30",
       buyerPhoto: "",
@@ -720,13 +747,16 @@ export default function App() {
       return Object.assign({}, prev, {
         customerName: po.customerName,
         customerPhone: po.customerPhone,
-        price: String(po.remaining > 0 ? po.remaining : po.targetPrice),
+        price: String(po.targetPrice || ""),
+        dpAmount: String(po.dpAmount || ""),
         paymentMethod: po.paymentMethod || "Transfer",
         fromPoId: po.id,
       });
     });
     setActiveTab("kasir");
-    showToast("Data PO ditarik ke Kasir. Pilih unit & lampirkan foto pembeli.");
+    showToast(
+      "Data PO ditarik ke Kasir (Harga Unit & DP terisi). Pilih unit & lampirkan foto pembeli."
+    );
   }
 
   function handleToggleWarrantyClaim(id) {
@@ -922,15 +952,6 @@ export default function App() {
     [data.units]
   );
 
-  const soldUnits = useMemo(
-    function () {
-      return data.units.filter(function (u) {
-        return u.status === "Terjual";
-      });
-    },
-    [data.units]
-  );
-
   const totalRevenue = useMemo(
     function () {
       return data.sales.reduce(function (sum, s) {
@@ -985,6 +1006,7 @@ export default function App() {
   const estimatedNetPay = Math.max(
     0,
     (Number(saleForm.price) || 0) -
+      (Number(saleForm.dpAmount) || 0) -
       (saleForm.isTradeIn ? Number(saleForm.tradeInValue) || 0 : 0)
   );
 
@@ -1244,7 +1266,9 @@ export default function App() {
                               <td className="py-2">{s.model}</td>
                               <td className="py-2">{s.customerName}</td>
                               <td className="py-2 text-right font-semibold">
-                                {formatRupiah(s.price)}
+                                {formatRupiah(
+                                  s.netPaid != null ? s.netPaid : s.price
+                                )}
                               </td>
                             </tr>
                           );
@@ -1732,17 +1756,42 @@ export default function App() {
                   />
                 </div>
 
-                <input
-                  type="number"
-                  placeholder="Harga Deal / Sisa Pelunasan"
-                  value={saleForm.price}
-                  onChange={function (e) {
-                    setSaleForm(
-                      Object.assign({}, saleForm, { price: e.target.value })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Harga Unit
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="Harga Unit"
+                      value={saleForm.price}
+                      onChange={function (e) {
+                        setSaleForm(
+                          Object.assign({}, saleForm, { price: e.target.value })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Potongan DP (jika ada)
+                    </label>
+                    <input
+                      type="number"
+                      placeholder="0"
+                      value={saleForm.dpAmount}
+                      onChange={function (e) {
+                        setSaleForm(
+                          Object.assign({}, saleForm, {
+                            dpAmount: e.target.value,
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    />
+                  </div>
+                </div>
 
                 <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
                   <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
