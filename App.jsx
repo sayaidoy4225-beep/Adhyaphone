@@ -4,6 +4,7 @@ import {
   Smartphone,
   ClipboardCheck,
   ShoppingCart,
+  CalendarClock,
   FileText,
   ShieldCheck,
   Users,
@@ -21,21 +22,36 @@ import {
   CheckCircle2,
   AlertCircle,
   RefreshCw,
+  Camera,
+  ArrowLeftRight,
 } from "lucide-react";
 
-const STORAGE_KEY = "adhya_phone_v2_clean";
+const STORAGE_KEY = "adhya_phone_v3_full";
 const DEFAULT_PIN = "4225";
+
+const DEFAULT_WARRANTY_TERMS = [
+  "Wajib menyertakan nomor Invoice resmi Adhya Phone dan segel garansi unit dalam kondisi utuh.",
+  "Garansi mencakup kendala fungsi tertentu selama masa garansi aktif sejak tanggal pembelian.",
+  "Tidak berlaku akibat human error: jatuh, terbentur, terkena air/cairan, LCD pecah/bergaris, bongkar/servis di luar toko, atau akun iCloud keluar/terkunci.",
+  "Proses pengecekan unit dilakukan sesuai antrean teknisi/QC toko sebelum diputuskan perbaikan atau penggantian.",
+];
 
 const EMPTY_DATA = {
   units: [],
   sales: [],
   invoices: [],
   warranties: [],
+  preorders: [],
   suppliers: [],
   customers: [],
   finances: [],
   logs: [],
   pin: DEFAULT_PIN,
+  storeName: "Adhya Phone",
+  storeAddress: "Pasirjambu, Kab. Bandung, Jawa Barat",
+  storePhone: "-",
+  storeLogoUrl: "",
+  warrantyTerms: DEFAULT_WARRANTY_TERMS,
 };
 
 function formatRupiah(num) {
@@ -47,40 +63,185 @@ function getToday() {
   return new Date().toISOString().split("T")[0];
 }
 
-function handlePrintInvoice(inv) {
+function getWarrantyEndDate(startDate, days) {
+  const base = startDate ? new Date(startDate) : new Date();
+  if (isNaN(base.getTime())) return "-";
+  base.setDate(base.getDate() + (Number(days) || 0));
+  return base.toISOString().split("T")[0];
+}
+
+function compressImageFile(file, callback) {
+  const reader = new FileReader();
+  reader.onload = function (ev) {
+    const img = new Image();
+    img.onload = function () {
+      const maxWidth = 480;
+      let w = img.width;
+      let h = img.height;
+      if (w > maxWidth) {
+        h = Math.round((h * maxWidth) / w);
+        w = maxWidth;
+      }
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d");
+      ctx.drawImage(img, 0, 0, w, h);
+      const dataUrl = canvas.toDataURL("image/jpeg", 0.65);
+      callback(dataUrl);
+    };
+    img.onerror = function () {
+      callback("");
+    };
+    img.src = ev.target.result;
+  };
+  reader.onerror = function () {
+    callback("");
+  };
+  reader.readAsDataURL(file);
+}
+
+function handlePrintInvoice(inv, storeInfo) {
+  const terms =
+    storeInfo.warrantyTerms && storeInfo.warrantyTerms.length > 0
+      ? storeInfo.warrantyTerms
+      : DEFAULT_WARRANTY_TERMS;
+
+  const termsHtml = terms
+    .map(function (t, i) {
+      return "<div>" + (i + 1) + ". " + t + "</div>";
+    })
+    .join("");
+
+  const logoHtml = storeInfo.storeLogoUrl
+    ? "<img src='" +
+      storeInfo.storeLogoUrl +
+      "' alt='Logo' style='height:44px;width:44px;object-fit:cover;border-radius:10px;background:#fff' />"
+    : "";
+
+  const photoHtml = inv.buyerPhoto
+    ? "<div style='margin-top:16px;display:flex;align-items:center;gap:12px;padding:12px;border:1px solid #e5e7eb;border-radius:12px;background:#fafafa'>" +
+      "<img src='" +
+      inv.buyerPhoto +
+      "' alt='Foto Pembeli' style='width:84px;height:84px;object-fit:cover;border-radius:10px;border:1px solid #d1d5db' />" +
+      "<div style='font-size:12px;color:#374151'><div style='font-weight:700;color:#111;margin-bottom:2px'>Bukti Foto Serah-Terima</div><div>Unit telah diperiksa dan diterima oleh <b>" +
+      inv.customerName +
+      "</b>.</div></div></div>"
+    : "";
+
+  const tradeInRow = inv.tradeInModel
+    ? "<tr><td>Tukar Tambah: " +
+      inv.tradeInModel +
+      "</td><td style='font-family:monospace;font-size:12px'>" +
+      (inv.tradeInImei || "-") +
+      "</td><td class='num' style='color:#16a34a'>- " +
+      formatRupiah(inv.tradeInValue) +
+      "</td></tr>"
+    : "";
+
+  const endDate = getWarrantyEndDate(inv.date, inv.warrantyDays);
+
   const htmlContent =
     "<html><head><title>" +
     inv.invoiceNo +
-    "</title><style>body{font-family:Arial,sans-serif;padding:24px;color:#111}h2{margin:0 0 6px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:8px;border-bottom:1px solid #ddd}</style></head><body>" +
-    "<h2>Adhya Phone</h2>" +
-    "<div>No. Invoice: <b>" +
+    "</title><meta name='viewport' content='width=device-width, initial-scale=1.0' />" +
+    "<style>" +
+    "*{box-sizing:border-box}" +
+    "body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Arial,sans-serif;margin:0;padding:24px;background:#f4f4f6;color:#111111}" +
+    ".sheet{max-width:680px;margin:0 auto;background:#ffffff;border-radius:16px;overflow:hidden;border:1px solid #e5e7eb}" +
+    ".top{background:#111111;color:#ffffff;padding:22px 24px;display:flex;justify-content:space-between;align-items:flex-start;gap:12px}" +
+    ".brand-wrap{display:flex;align-items:center;gap:12px}" +
+    ".brand{font-size:20px;font-weight:700;letter-spacing:0.2px}" +
+    ".sub{font-size:12px;color:#d1d5db;margin-top:3px}" +
+    ".badge{display:inline-block;background:#16a34a;color:#ffffff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:999px;margin-top:6px}" +
+    ".body{padding:24px}" +
+    ".meta{display:flex;justify-content:space-between;gap:16px;padding-bottom:16px;border-bottom:1px dashed #d1d5db;font-size:13px}" +
+    ".label{font-size:11px;text-transform:uppercase;color:#6b7280;font-weight:600;margin-bottom:4px}" +
+    "table{width:100%;border-collapse:collapse;margin-top:18px;font-size:13px}" +
+    "th{text-align:left;font-size:11px;text-transform:uppercase;color:#6b7280;padding:10px 8px;border-bottom:2px solid #111111}" +
+    "td{padding:11px 8px;border-bottom:1px solid #e5e7eb;vertical-align:top}" +
+    ".num{text-align:right}" +
+    ".total-box{margin-top:16px;background:#f9fafb;border:1px solid #e5e7eb;border-radius:12px;padding:14px 16px;display:flex;justify-content:space-between;align-items:center}" +
+    ".total-val{font-size:18px;font-weight:800;color:#111111}" +
+    ".terms{margin-top:20px;padding-top:14px;border-top:1px solid #e5e7eb;font-size:11px;line-height:1.55;color:#4b5563}" +
+    ".terms-title{font-weight:700;color:#111111;margin-bottom:4px}" +
+    "@media print{body{background:#ffffff;padding:0}.sheet{border:none;border-radius:0;max-width:100%}}" +
+    "</style></head><body>" +
+    "<div class='sheet'>" +
+    "<div class='top'>" +
+    "<div class='brand-wrap'>" +
+    logoHtml +
+    "<div>" +
+    "<div class='brand'>" +
+    (storeInfo.storeName || "ADHYA PHONE") +
+    "</div>" +
+    "<div class='sub'>" +
+    (storeInfo.storeAddress || "-") +
+    "</div>" +
+    "<div class='sub'>Telp/WA: " +
+    (storeInfo.storePhone || "-") +
+    "</div>" +
+    "</div></div>" +
+    "<div style='text-align:right'>" +
+    "<div style='font-size:13px;font-weight:700'>" +
     inv.invoiceNo +
-    "</b> | Tanggal: " +
+    "</div>" +
+    "<div class='sub'>Tanggal: " +
     inv.date +
     "</div>" +
-    "<table>" +
-    "<tr><td>Model iPhone</td><td><b>" +
-    inv.model +
-    "</b></td></tr>" +
-    "<tr><td>IMEI</td><td>" +
-    inv.imei +
-    "</td></tr>" +
-    "<tr><td>Pembeli</td><td>" +
+    "<span class='badge'>LUNAS</span>" +
+    "</div></div>" +
+    "<div class='body'>" +
+    "<div class='meta'>" +
+    "<div>" +
+    "<div class='label'>Kepada Pembeli</div>" +
+    "<div style='font-weight:700'>" +
     inv.customerName +
-    " (" +
+    "</div>" +
+    "<div style='color:#4b5563'>" +
     inv.customerPhone +
-    ")</td></tr>" +
-    "<tr><td>Pembayaran</td><td>" +
+    "</div></div>" +
+    "<div style='text-align:right'>" +
+    "<div class='label'>Pembayaran & Garansi</div>" +
+    "<div style='font-weight:600'>Metode: " +
     (inv.paymentMethod || "-") +
-    "</td></tr>" +
-    "<tr><td>Garansi</td><td>" +
+    "</div>" +
+    "<div style='color:#4b5563'>Garansi: " +
     inv.warrantyDays +
-    " Hari</td></tr>" +
-    "<tr><td>Total Bayar</td><td><b>" +
+    " Hari (s/d " +
+    endDate +
+    ")</div></div></div>" +
+    "<table><thead><tr><th>Unit / Keterangan</th><th>IMEI</th><th class='num'>Harga</th></tr></thead>" +
+    "<tbody><tr>" +
+    "<td><b>" +
+    inv.model +
+    "</b>" +
+    (inv.storage || inv.color
+      ? "<div style='font-size:11px;color:#6b7280'>" +
+        (inv.storage || "") +
+        (inv.color ? " - " + inv.color : "") +
+        "</div>"
+      : "") +
+    "</td>" +
+    "<td style='font-family:monospace;font-size:12px'>" +
+    inv.imei +
+    "</td>" +
+    "<td class='num'><b>" +
     formatRupiah(inv.price) +
     "</b></td></tr>" +
-    "</table>" +
-    "<script>window.onload=function(){window.print();}</script>" +
+    tradeInRow +
+    "</tbody></table>" +
+    "<div class='total-box'>" +
+    "<div style='font-size:13px;font-weight:600;color:#374151'>Total Dibayar Pembeli</div>" +
+    "<div class='total-val'>" +
+    formatRupiah(inv.netPaid != null ? inv.netPaid : inv.price) +
+    "</div></div>" +
+    photoHtml +
+    "<div class='terms'>" +
+    "<div class='terms-title'>Ketentuan Klaim Garansi</div>" +
+    termsHtml +
+    "</div></div></div>" +
+    "<script>window.onload=function(){setTimeout(function(){window.print();},250);}</script>" +
     "</body></html>";
 
   const printWin = window.open("", "_blank");
@@ -91,16 +252,21 @@ function handlePrintInvoice(inv) {
   }
 }
 
-function handleSendWA(inv) {
+function handleSendWA(inv, storeInfo) {
   const cleanPhone = String(inv.customerPhone || "").replace(/\D/g, "");
   const waPhone = cleanPhone.startsWith("0")
     ? "62" + cleanPhone.slice(1)
     : cleanPhone;
 
+  const endDate = getWarrantyEndDate(inv.date, inv.warrantyDays);
+  const net = inv.netPaid != null ? inv.netPaid : inv.price;
+
   const message =
     "Halo " +
     inv.customerName +
-    ", berikut detail Invoice dari *Adhya Phone*:%0A" +
+    ", berikut detail Invoice dari *" +
+    (storeInfo.storeName || "Adhya Phone") +
+    "*:%0A" +
     "No. Invoice: *" +
     inv.invoiceNo +
     "*%0A" +
@@ -113,15 +279,17 @@ function handleSendWA(inv) {
     "IMEI: " +
     inv.imei +
     "%0A" +
-    "Pembayaran: " +
-    (inv.paymentMethod || "-") +
-    "%0A" +
-    "Total: *" +
-    formatRupiah(inv.price) +
+    "Total Bayar: *" +
+    formatRupiah(net) +
     "*%0A" +
     "Garansi: " +
     inv.warrantyDays +
-    " Hari%0A" +
+    " Hari (s/d " +
+    endDate +
+    ")%0A" +
+    "Alamat Toko: " +
+    (storeInfo.storeAddress || "-") +
+    "%0A" +
     "Terima kasih sudah belanja di Adhya Phone.";
 
   const url = waPhone
@@ -172,6 +340,24 @@ export default function App() {
     price: "",
     paymentMethod: "Transfer",
     warrantyDays: "30",
+    buyerPhoto: "",
+    isTradeIn: false,
+    tradeInModel: "",
+    tradeInImei: "",
+    tradeInBattery: "85",
+    tradeInValue: "",
+    fromPoId: "",
+  });
+
+  const [poForm, setPoForm] = useState({
+    customerName: "",
+    customerPhone: "",
+    model: "",
+    storage: "128GB",
+    targetPrice: "",
+    dpAmount: "",
+    paymentMethod: "Transfer",
+    note: "",
   });
 
   const [supplierForm, setSupplierForm] = useState({
@@ -194,6 +380,13 @@ export default function App() {
     note: "",
   });
 
+  const [storeForm, setStoreForm] = useState({
+    storeAddress: data.storeAddress || "",
+    storePhone: data.storePhone || "",
+    storeLogoUrl: data.storeLogoUrl || "",
+  });
+
+  const [newTermInput, setNewTermInput] = useState("");
   const [opnameCheckedIds, setOpnameCheckedIds] = useState([]);
   const [newPin, setNewPin] = useState("");
 
@@ -212,7 +405,7 @@ export default function App() {
     setToast(msg);
     setTimeout(function () {
       setToast("");
-    }, 2500);
+    }, 2600);
   }
 
   function addLog(action) {
@@ -252,7 +445,6 @@ export default function App() {
       buyPrice: Number(unitForm.buyPrice) || 0,
       sellPrice: Number(unitForm.sellPrice) || 0,
       qcPassed: false,
-      qcNotes: "",
       createdAt: getToday(),
     });
     setData(function (prev) {
@@ -297,14 +489,28 @@ export default function App() {
       return Object.assign({}, prev, {
         units: prev.units.map(function (u) {
           if (u.id === id) {
-            const nextStatus = !u.qcPassed;
-            return Object.assign({}, u, { qcPassed: nextStatus });
+            return Object.assign({}, u, { qcPassed: !u.qcPassed });
           }
           return u;
         }),
       });
     });
     addLog("Update status QC unit " + id);
+  }
+
+  function handleBuyerPhotoChange(e) {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    compressImageFile(file, function (dataUrl) {
+      if (dataUrl) {
+        setSaleForm(function (prev) {
+          return Object.assign({}, prev, { buyerPhoto: dataUrl });
+        });
+        showToast("Foto pembeli siap dilampirkan.");
+      } else {
+        showToast("Gagal memproses foto.");
+      }
+    });
   }
 
   function handleCreateSale(e) {
@@ -316,7 +522,16 @@ export default function App() {
       showToast("Pilih unit yang akan dijual.");
       return;
     }
+    if (!saleForm.buyerPhoto) {
+      showToast("Wajib lampirkan foto pembeli sebelum proses invoice!");
+      return;
+    }
+
     const salePrice = Number(saleForm.price) || selectedUnit.sellPrice || 0;
+    const tradeVal = saleForm.isTradeIn
+      ? Number(saleForm.tradeInValue) || 0
+      : 0;
+    const netPaid = Math.max(0, salePrice - tradeVal);
     const profit = salePrice - (Number(selectedUnit.buyPrice) || 0);
     const invNo = "INV-" + String(Date.now()).slice(-6);
     const days = Number(saleForm.warrantyDays) || 0;
@@ -327,20 +542,45 @@ export default function App() {
       date: getToday(),
       unitId: selectedUnit.id,
       model: selectedUnit.model,
+      storage: selectedUnit.storage || "",
+      color: selectedUnit.color || "",
       imei: selectedUnit.imei,
       customerName: saleForm.customerName || "Umum",
       customerPhone: saleForm.customerPhone || "-",
       buyPrice: selectedUnit.buyPrice,
       price: salePrice,
+      netPaid: netPaid,
       profit: profit,
       paymentMethod: saleForm.paymentMethod || "Transfer",
       warrantyDays: days,
       warrantyStatus: "Aktif",
+      buyerPhoto: saleForm.buyerPhoto,
+      tradeInModel: saleForm.isTradeIn ? saleForm.tradeInModel : "",
+      tradeInImei: saleForm.isTradeIn ? saleForm.tradeInImei : "",
+      tradeInValue: tradeVal,
     };
+
+    const tradeInUnit =
+      saleForm.isTradeIn && saleForm.tradeInModel
+        ? {
+            id: "UNIT-TI-" + Date.now(),
+            model: saleForm.tradeInModel,
+            storage: "-",
+            color: "Trade-In",
+            imei: saleForm.tradeInImei || "TI-" + Date.now(),
+            battery: saleForm.tradeInBattery || "85",
+            buyPrice: tradeVal,
+            sellPrice: tradeVal + 300000,
+            condition: "Ex Trade-In",
+            status: "Tersedia",
+            qcPassed: false,
+            createdAt: getToday(),
+          }
+        : null;
 
     const newCustomer =
       saleForm.customerName &&
-      !data.customers.some(function (c) {
+      !(data.customers || []).some(function (c) {
         return (
           c.name.toLowerCase() === saleForm.customerName.trim().toLowerCase()
         );
@@ -354,19 +594,34 @@ export default function App() {
         : null;
 
     setData(function (prev) {
+      let nextUnits = prev.units.map(function (u) {
+        if (u.id === selectedUnit.id) {
+          return Object.assign({}, u, { status: "Terjual" });
+        }
+        return u;
+      });
+      if (tradeInUnit) {
+        nextUnits = [tradeInUnit].concat(nextUnits);
+      }
+
+      const nextPreorders = saleForm.fromPoId
+        ? (prev.preorders || []).map(function (p) {
+            if (p.id === saleForm.fromPoId) {
+              return Object.assign({}, p, { status: "Selesai" });
+            }
+            return p;
+          })
+        : prev.preorders || [];
+
       return Object.assign({}, prev, {
         sales: [newSale].concat(prev.sales),
         invoices: [newSale].concat(prev.invoices),
         warranties: [newSale].concat(prev.warranties || []),
+        preorders: nextPreorders,
         customers: newCustomer
           ? [newCustomer].concat(prev.customers || [])
           : prev.customers || [],
-        units: prev.units.map(function (u) {
-          if (u.id === selectedUnit.id) {
-            return Object.assign({}, u, { status: "Terjual" });
-          }
-          return u;
-        }),
+        units: nextUnits,
       });
     });
 
@@ -378,13 +633,108 @@ export default function App() {
       price: "",
       paymentMethod: "Transfer",
       warrantyDays: "30",
+      buyerPhoto: "",
+      isTradeIn: false,
+      tradeInModel: "",
+      tradeInImei: "",
+      tradeInBattery: "85",
+      tradeInValue: "",
+      fromPoId: "",
     });
     showToast("Transaksi berhasil dicatat: " + invNo);
   }
 
+  function handleAddPreorder(e) {
+    e.preventDefault();
+    if (!poForm.customerName || !poForm.model) {
+      showToast("Nama pembeli dan model wajib diisi.");
+      return;
+    }
+    const target = Number(poForm.targetPrice) || 0;
+    const dp = Number(poForm.dpAmount) || 0;
+    const item = {
+      id: "PO-" + Date.now(),
+      date: getToday(),
+      customerName: poForm.customerName,
+      customerPhone: poForm.customerPhone || "-",
+      model: poForm.model,
+      storage: poForm.storage || "128GB",
+      targetPrice: target,
+      dpAmount: dp,
+      remaining: Math.max(0, target - dp),
+      paymentMethod: poForm.paymentMethod || "Transfer",
+      note: poForm.note || "",
+      status: "Menunggu Barang",
+    };
+
+    const finEntry =
+      dp > 0
+        ? {
+            id: "FIN-PO-" + Date.now(),
+            date: getToday(),
+            type: "Pemasukan",
+            category: "DP PO",
+            amount: dp,
+            note: "DP PO " + item.model + " - " + item.customerName,
+          }
+        : null;
+
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        preorders: [item].concat(prev.preorders || []),
+        finances: finEntry
+          ? [finEntry].concat(prev.finances || [])
+          : prev.finances || [],
+      });
+    });
+    addLog("PO baru: " + item.model + " (" + item.customerName + ")");
+    setPoForm({
+      customerName: "",
+      customerPhone: "",
+      model: "",
+      storage: "128GB",
+      targetPrice: "",
+      dpAmount: "",
+      paymentMethod: "Transfer",
+      note: "",
+    });
+    showToast("Pre-Order berhasil disimpan.");
+  }
+
+  function handleUpdatePoStatus(id, nextStatus) {
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        preorders: (prev.preorders || []).map(function (p) {
+          if (p.id === id) {
+            return Object.assign({}, p, { status: nextStatus });
+          }
+          return p;
+        }),
+      });
+    });
+    showToast("Status PO diperbarui: " + nextStatus);
+  }
+
+  function handleSendPoToKasir(po) {
+    setSaleForm(function (prev) {
+      return Object.assign({}, prev, {
+        customerName: po.customerName,
+        customerPhone: po.customerPhone,
+        price: String(po.remaining > 0 ? po.remaining : po.targetPrice),
+        paymentMethod: po.paymentMethod || "Transfer",
+        fromPoId: po.id,
+      });
+    });
+    setActiveTab("kasir");
+    showToast("Data PO ditarik ke Kasir. Pilih unit & lampirkan foto pembeli.");
+  }
+
   function handleToggleWarrantyClaim(id) {
     setData(function (prev) {
-      const list = prev.warranties && prev.warranties.length > 0 ? prev.warranties : prev.invoices;
+      const list =
+        prev.warranties && prev.warranties.length > 0
+          ? prev.warranties
+          : prev.invoices;
       const updated = list.map(function (w) {
         if (w.id === id) {
           const nextSt = w.warrantyStatus === "Diklaim" ? "Aktif" : "Diklaim";
@@ -493,6 +843,44 @@ export default function App() {
     showToast("Catatan keuangan disimpan.");
   }
 
+  function handleSaveStoreProfile(e) {
+    e.preventDefault();
+    setData(function (prev) {
+      return Object.assign({}, prev, {
+        storeAddress: storeForm.storeAddress,
+        storePhone: storeForm.storePhone,
+        storeLogoUrl: storeForm.storeLogoUrl,
+      });
+    });
+    addLog("Profil alamat & kontak toko diperbarui.");
+    showToast("Profil toko berhasil disimpan.");
+  }
+
+  function handleAddWarrantyTerm(e) {
+    e.preventDefault();
+    if (!newTermInput.trim()) return;
+    setData(function (prev) {
+      const current = prev.warrantyTerms || DEFAULT_WARRANTY_TERMS;
+      return Object.assign({}, prev, {
+        warrantyTerms: current.concat(newTermInput.trim()),
+      });
+    });
+    setNewTermInput("");
+    showToast("Poin ketentuan garansi ditambahkan.");
+  }
+
+  function handleDeleteWarrantyTerm(idx) {
+    setData(function (prev) {
+      const current = prev.warrantyTerms || DEFAULT_WARRANTY_TERMS;
+      return Object.assign({}, prev, {
+        warrantyTerms: current.filter(function (_, i) {
+          return i !== idx;
+        }),
+      });
+    });
+    showToast("Poin ketentuan dihapus.");
+  }
+
   function handleChangePin(e) {
     e.preventDefault();
     if (!newPin || newPin.length < 4) {
@@ -581,10 +969,30 @@ export default function App() {
       ? data.warranties
       : data.invoices;
 
+  const currentTerms =
+    data.warrantyTerms && data.warrantyTerms.length > 0
+      ? data.warrantyTerms
+      : DEFAULT_WARRANTY_TERMS;
+
+  const storeInfo = {
+    storeName: data.storeName || "Adhya Phone",
+    storeAddress: data.storeAddress || "-",
+    storePhone: data.storePhone || "-",
+    storeLogoUrl: data.storeLogoUrl || "",
+    warrantyTerms: currentTerms,
+  };
+
+  const estimatedNetPay = Math.max(
+    0,
+    (Number(saleForm.price) || 0) -
+      (saleForm.isTradeIn ? Number(saleForm.tradeInValue) || 0 : 0)
+  );
+
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "stok", label: "Stok iPhone", icon: Smartphone },
     { id: "qc", label: "Checklist QC", icon: ClipboardCheck },
+    { id: "po", label: "PO & DP", icon: CalendarClock },
     { id: "kasir", label: "Kasir & Jual", icon: ShoppingCart },
     { id: "invoice", label: "Invoice", icon: FileText },
     { id: "garansi", label: "Garansi", icon: ShieldCheck },
@@ -779,9 +1187,12 @@ export default function App() {
                   </div>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-gray-200">
-                  <div className="text-xs text-gray-500">Unit Terjual</div>
+                  <div className="text-xs text-gray-500">PO Aktif</div>
                   <div className="text-2xl font-bold mt-1">
-                    {soldUnits.length} Unit
+                    {(data.preorders || []).filter(function (p) {
+                      return p.status !== "Selesai" && p.status !== "Batal";
+                    }).length}{" "}
+                    PO
                   </div>
                 </div>
                 <div className="bg-white p-4 rounded-2xl border border-gray-200">
@@ -856,7 +1267,7 @@ export default function App() {
               >
                 <input
                   type="text"
-                  placeholder="Model (mis. iPhone 13 128GB)"
+                  placeholder="Model (mis. iPhone 13)"
                   value={unitForm.model}
                   onChange={function (e) {
                     setUnitForm(
@@ -865,6 +1276,21 @@ export default function App() {
                   }}
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
+                <select
+                  value={unitForm.storage}
+                  onChange={function (e) {
+                    setUnitForm(
+                      Object.assign({}, unitForm, { storage: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                >
+                  <option value="64GB">64GB</option>
+                  <option value="128GB">128GB</option>
+                  <option value="256GB">256GB</option>
+                  <option value="512GB">512GB</option>
+                  <option value="1TB">1TB</option>
+                </select>
                 <input
                   type="text"
                   placeholder="IMEI"
@@ -899,6 +1325,17 @@ export default function App() {
                   className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
                 <input
+                  type="text"
+                  placeholder="Kondisi (mis. Mulus 98%)"
+                  value={unitForm.condition}
+                  onChange={function (e) {
+                    setUnitForm(
+                      Object.assign({}, unitForm, { condition: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
                   type="number"
                   placeholder="Harga Beli (Modal)"
                   value={unitForm.buyPrice}
@@ -922,7 +1359,7 @@ export default function App() {
                 />
                 <button
                   type="submit"
-                  className="md:col-span-3 bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
+                  className="bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
                 >
                   Simpan Unit ke Stok
                 </button>
@@ -950,8 +1387,16 @@ export default function App() {
                       {filteredUnits.map(function (u) {
                         return (
                           <tr key={u.id} className="border-b last:border-0">
-                            <td className="py-2 font-medium">{u.model}</td>
-                            <td className="py-2 text-xs text-gray-500">{u.imei}</td>
+                            <td className="py-2 font-medium">
+                              <div>{u.model}</div>
+                              <div className="text-[11px] text-gray-500">
+                                {u.storage} | {u.color || "-"} |{" "}
+                                {u.condition || "-"}
+                              </div>
+                            </td>
+                            <td className="py-2 text-xs text-gray-500">
+                              {u.imei}
+                            </td>
                             <td className="py-2">{u.battery}%</td>
                             <td className="py-2">{formatRupiah(u.buyPrice)}</td>
                             <td className="py-2 font-semibold">
@@ -993,7 +1438,8 @@ export default function App() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">Checklist QC Unit</h2>
               <p className="text-xs text-gray-500">
-                Cek LCD/True Tone, Face ID/Touch ID, kamera, sinyal/IMEI, speaker, dan Battery Health sebelum dijual.
+                Cek LCD/True Tone, Face ID/Touch ID, kamera, sinyal/IMEI,
+                speaker, tombol, dan Battery Health sebelum dijual.
               </p>
               <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
                 {data.units.length === 0 ? (
@@ -1008,7 +1454,9 @@ export default function App() {
                         className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
                       >
                         <div>
-                          <div className="font-medium text-sm">{u.model}</div>
+                          <div className="font-medium text-sm">
+                            {u.model} ({u.storage})
+                          </div>
                           <div className="text-xs text-gray-500">
                             IMEI: {u.imei} | BH: {u.battery}% | Warna:{" "}
                             {u.color || "-"}
@@ -1035,6 +1483,155 @@ export default function App() {
             </div>
           )}
 
+          {activeTab === "po" && (
+            <div className="space-y-6">
+              <h2 className="text-xl font-bold">Pre-Order (PO) & DP</h2>
+
+              <form
+                onSubmit={handleAddPreorder}
+                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+              >
+                <input
+                  type="text"
+                  placeholder="Nama Pembeli"
+                  value={poForm.customerName}
+                  onChange={function (e) {
+                    setPoForm(
+                      Object.assign({}, poForm, {
+                        customerName: e.target.value,
+                      })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="No. WA Pembeli"
+                  value={poForm.customerPhone}
+                  onChange={function (e) {
+                    setPoForm(
+                      Object.assign({}, poForm, {
+                        customerPhone: e.target.value,
+                      })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Model iPhone Pesanan"
+                  value={poForm.model}
+                  onChange={function (e) {
+                    setPoForm(
+                      Object.assign({}, poForm, { model: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="number"
+                  placeholder="Estimasi Harga Total"
+                  value={poForm.targetPrice}
+                  onChange={function (e) {
+                    setPoForm(
+                      Object.assign({}, poForm, { targetPrice: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="number"
+                  placeholder="Nominal DP Masuk"
+                  value={poForm.dpAmount}
+                  onChange={function (e) {
+                    setPoForm(
+                      Object.assign({}, poForm, { dpAmount: e.target.value })
+                    );
+                  }}
+                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <button
+                  type="submit"
+                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                >
+                  Simpan PO & DP
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                {(data.preorders || []).length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada pesanan Pre-Order.
+                  </p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 border-b">
+                        <th className="pb-2">Pembeli</th>
+                        <th className="pb-2">Unit Pesanan</th>
+                        <th className="pb-2">DP</th>
+                        <th className="pb-2">Sisa</th>
+                        <th className="pb-2">Status</th>
+                        <th className="pb-2 text-right">Aksi</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data.preorders || []).map(function (p) {
+                        return (
+                          <tr key={p.id} className="border-b last:border-0">
+                            <td className="py-2">
+                              <div className="font-medium">{p.customerName}</div>
+                              <div className="text-xs text-gray-500">
+                                {p.customerPhone}
+                              </div>
+                            </td>
+                            <td className="py-2">{p.model}</td>
+                            <td className="py-2 text-green-600 font-medium">
+                              {formatRupiah(p.dpAmount)}
+                            </td>
+                            <td className="py-2 font-semibold">
+                              {formatRupiah(p.remaining)}
+                            </td>
+                            <td className="py-2">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                                {p.status}
+                              </span>
+                            </td>
+                            <td className="py-2 text-right space-x-1.5 whitespace-nowrap">
+                              {p.status !== "Selesai" &&
+                                p.status !== "Batal" && (
+                                  <button
+                                    type="button"
+                                    onClick={function () {
+                                      handleSendPoToKasir(p);
+                                    }}
+                                    className="px-2.5 py-1 rounded-lg bg-black text-white text-xs font-medium"
+                                  >
+                                    Ke Kasir
+                                  </button>
+                                )}
+                              {p.status === "Menunggu Barang" && (
+                                <button
+                                  type="button"
+                                  onClick={function () {
+                                    handleUpdatePoStatus(p.id, "Unit Ready");
+                                  }}
+                                  className="px-2 py-1 rounded-lg bg-blue-100 text-blue-700 text-xs"
+                                >
+                                  Ready
+                                </button>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
           {activeTab === "kasir" && (
             <div className="space-y-4">
               <h2 className="text-xl font-bold">Kasir & Penjualan</h2>
@@ -1056,7 +1653,10 @@ export default function App() {
                       setSaleForm(
                         Object.assign({}, saleForm, {
                           unitId: uid,
-                          price: found ? String(found.sellPrice) : "",
+                          price:
+                            found && !saleForm.fromPoId
+                              ? String(found.sellPrice)
+                              : saleForm.price,
                         })
                       );
                     }}
@@ -1066,12 +1666,14 @@ export default function App() {
                     {availableUnits.map(function (u) {
                       return (
                         <option key={u.id} value={u.id}>
-                          {u.model} ({u.imei}) - {formatRupiah(u.sellPrice)}
+                          {u.model} ({u.storage}) - {u.imei} -{" "}
+                          {formatRupiah(u.sellPrice)}
                         </option>
                       );
                     })}
                   </select>
                 </div>
+
                 <input
                   type="text"
                   placeholder="Nama Pembeli"
@@ -1098,6 +1700,7 @@ export default function App() {
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                   <select
                     value={saleForm.paymentMethod}
@@ -1128,9 +1731,10 @@ export default function App() {
                     className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                   />
                 </div>
+
                 <input
                   type="number"
-                  placeholder="Harga Deal"
+                  placeholder="Harga Deal / Sisa Pelunasan"
                   value={saleForm.price}
                   onChange={function (e) {
                     setSaleForm(
@@ -1139,6 +1743,108 @@ export default function App() {
                   }}
                   className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                 />
+
+                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                  <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={saleForm.isTradeIn}
+                      onChange={function (e) {
+                        setSaleForm(
+                          Object.assign({}, saleForm, {
+                            isTradeIn: e.target.checked,
+                          })
+                        );
+                      }}
+                    />
+                    <ArrowLeftRight className="w-4 h-4" />
+                    Tukar Tambah (Trade-In)
+                  </label>
+                  {saleForm.isTradeIn && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        placeholder="Model HP Lama"
+                        value={saleForm.tradeInModel}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              tradeInModel: e.target.value,
+                            })
+                          );
+                        }}
+                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                      />
+                      <input
+                        type="text"
+                        placeholder="IMEI HP Lama"
+                        value={saleForm.tradeInImei}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              tradeInImei: e.target.value,
+                            })
+                          );
+                        }}
+                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="BH HP Lama (%)"
+                        value={saleForm.tradeInBattery}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              tradeInBattery: e.target.value,
+                            })
+                          );
+                        }}
+                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                      />
+                      <input
+                        type="number"
+                        placeholder="Nilai Taksiran (Potongan)"
+                        value={saleForm.tradeInValue}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              tradeInValue: e.target.value,
+                            })
+                          );
+                        }}
+                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="p-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 space-y-2">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                    <Camera className="w-4 h-4" />
+                    Foto Pembeli (Wajib sebelum invoice diproses)
+                  </div>
+                  <input
+                    type="file"
+                    accept="image/*"
+                    onChange={handleBuyerPhotoChange}
+                    className="w-full text-xs"
+                  />
+                  {saleForm.buyerPhoto && (
+                    <img
+                      src={saleForm.buyerPhoto}
+                      alt="Preview Pembeli"
+                      className="w-24 h-24 object-cover rounded-xl border border-gray-300"
+                    />
+                  )}
+                </div>
+
+                <div className="flex justify-between items-center text-sm bg-gray-100 px-3 py-2 rounded-xl">
+                  <span className="text-gray-600">Total Dibayar Pembeli</span>
+                  <span className="font-bold">
+                    {formatRupiah(estimatedNetPay)}
+                  </span>
+                </div>
+
                 <button
                   type="submit"
                   className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
@@ -1165,7 +1871,6 @@ export default function App() {
                         <th className="pb-2">Tanggal</th>
                         <th className="pb-2">Model</th>
                         <th className="pb-2">Pembeli</th>
-                        <th className="pb-2">Garansi</th>
                         <th className="pb-2 text-right">Total</th>
                         <th className="pb-2 text-right">Aksi</th>
                       </tr>
@@ -1178,15 +1883,16 @@ export default function App() {
                             <td className="py-2">{inv.date}</td>
                             <td className="py-2">{inv.model}</td>
                             <td className="py-2">{inv.customerName}</td>
-                            <td className="py-2">{inv.warrantyDays} Hari</td>
                             <td className="py-2 text-right font-semibold">
-                              {formatRupiah(inv.price)}
+                              {formatRupiah(
+                                inv.netPaid != null ? inv.netPaid : inv.price
+                              )}
                             </td>
                             <td className="py-2 text-right space-x-2 whitespace-nowrap">
                               <button
                                 type="button"
                                 onClick={function () {
-                                  handlePrintInvoice(inv);
+                                  handlePrintInvoice(inv, storeInfo);
                                 }}
                                 className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
                               >
@@ -1195,7 +1901,7 @@ export default function App() {
                               <button
                                 type="button"
                                 onClick={function () {
-                                  handleSendWA(inv);
+                                  handleSendWA(inv, storeInfo);
                                 }}
                                 className="px-2.5 py-1 rounded-lg bg-green-600 text-white hover:bg-green-700 text-xs font-medium"
                               >
@@ -1214,7 +1920,19 @@ export default function App() {
 
           {activeTab === "garansi" && (
             <div className="space-y-4">
-              <h2 className="text-xl font-bold">Data Garansi</h2>
+              <h2 className="text-xl font-bold">Garansi & Ketentuan Klaim</h2>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                <div className="font-semibold text-sm">
+                  Ketentuan Klaim Garansi (Ubah di Pengaturan)
+                </div>
+                <ul className="list-disc pl-5 space-y-1 text-xs text-gray-600 leading-relaxed">
+                  {currentTerms.map(function (term, idx) {
+                    return <li key={idx}>{term}</li>;
+                  })}
+                </ul>
+              </div>
+
               <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
                 {warrantyList.length === 0 ? (
                   <p className="text-sm text-gray-400 py-6 text-center">
@@ -1227,7 +1945,7 @@ export default function App() {
                         <th className="pb-2">Invoice</th>
                         <th className="pb-2">Model & IMEI</th>
                         <th className="pb-2">Pembeli</th>
-                        <th className="pb-2">Masa</th>
+                        <th className="pb-2">Berlaku s/d</th>
                         <th className="pb-2">Status</th>
                         <th className="pb-2 text-right">Aksi</th>
                       </tr>
@@ -1235,6 +1953,10 @@ export default function App() {
                     <tbody>
                       {warrantyList.map(function (w) {
                         const st = w.warrantyStatus || "Aktif";
+                        const endDate = getWarrantyEndDate(
+                          w.date,
+                          w.warrantyDays
+                        );
                         return (
                           <tr key={w.id} className="border-b last:border-0">
                             <td className="py-2 font-medium">{w.invoiceNo}</td>
@@ -1245,7 +1967,12 @@ export default function App() {
                               </div>
                             </td>
                             <td className="py-2">{w.customerName}</td>
-                            <td className="py-2">{w.warrantyDays} Hari</td>
+                            <td className="py-2">
+                              <div>{endDate}</div>
+                              <div className="text-xs text-gray-500">
+                                ({w.warrantyDays} Hari)
+                              </div>
+                            </td>
                             <td className="py-2">
                               <span
                                 className={
@@ -1562,14 +2289,12 @@ export default function App() {
 
           {activeTab === "opname" && (
             <div className="space-y-4">
-              <div className="flex items-center justify-between">
-                <div>
-                  <h2 className="text-xl font-bold">Stock Opname</h2>
-                  <p className="text-xs text-gray-500">
-                    Cocokkan fisik unit tersedia di etalase/lemari: {opnameCheckedIds.length} /{" "}
-                    {availableUnits.length} unit cocok
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-xl font-bold">Stock Opname</h2>
+                <p className="text-xs text-gray-500">
+                  Cocokkan fisik unit tersedia: {opnameCheckedIds.length} /{" "}
+                  {availableUnits.length} unit cocok
+                </p>
               </div>
               <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
                 {availableUnits.length === 0 ? (
@@ -1613,8 +2338,108 @@ export default function App() {
           )}
 
           {activeTab === "pengaturan" && (
-            <div className="space-y-6 max-w-xl">
+            <div className="space-y-6 max-w-2xl">
               <h2 className="text-xl font-bold">Pengaturan & Log</h2>
+
+              <form
+                onSubmit={handleSaveStoreProfile}
+                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"
+              >
+                <div className="font-semibold text-sm">
+                  Profil Toko (Tampil di Invoice)
+                </div>
+                <input
+                  type="text"
+                  placeholder="Alamat Toko"
+                  value={storeForm.storeAddress}
+                  onChange={function (e) {
+                    setStoreForm(
+                      Object.assign({}, storeForm, {
+                        storeAddress: e.target.value,
+                      })
+                    );
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="Nomor HP / WhatsApp Toko"
+                  value={storeForm.storePhone}
+                  onChange={function (e) {
+                    setStoreForm(
+                      Object.assign({}, storeForm, {
+                        storePhone: e.target.value,
+                      })
+                    );
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <input
+                  type="text"
+                  placeholder="URL Logo Adhya Phone (opsional)"
+                  value={storeForm.storeLogoUrl}
+                  onChange={function (e) {
+                    setStoreForm(
+                      Object.assign({}, storeForm, {
+                        storeLogoUrl: e.target.value,
+                      })
+                    );
+                  }}
+                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                />
+                <button
+                  type="submit"
+                  className="bg-black text-white px-4 py-2 rounded-xl text-sm font-semibold"
+                >
+                  Simpan Profil Toko
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+                <div className="font-semibold text-sm">
+                  Ubah Ketentuan Klaim Garansi
+                </div>
+                <div className="space-y-2">
+                  {currentTerms.map(function (term, idx) {
+                    return (
+                      <div
+                        key={idx}
+                        className="flex items-start justify-between gap-2 text-xs bg-gray-50 p-2.5 rounded-xl"
+                      >
+                        <span>
+                          {idx + 1}. {term}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={function () {
+                            handleDeleteWarrantyTerm(idx);
+                          }}
+                          className="text-red-500 shrink-0"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+                <form onSubmit={handleAddWarrantyTerm} className="flex gap-2">
+                  <input
+                    type="text"
+                    placeholder="Tambah poin ketentuan baru..."
+                    value={newTermInput}
+                    onChange={function (e) {
+                      setNewTermInput(e.target.value);
+                    }}
+                    className="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-xs"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white px-3 py-2 rounded-xl text-xs font-semibold"
+                  >
+                    Tambah
+                  </button>
+                </form>
+              </div>
 
               <form
                 onSubmit={handleChangePin}
@@ -1644,8 +2469,8 @@ export default function App() {
                   Reset Semua Data
                 </div>
                 <p className="text-xs text-gray-500">
-                  Menghapus seluruh stok, penjualan, invoice, garansi, supplier,
-                  pelanggan, keuangan, dan log di browser ini.
+                  Menghapus seluruh stok, PO, penjualan, invoice, garansi,
+                  supplier, pelanggan, keuangan, dan log di browser ini.
                 </p>
                 <button
                   type="button"
