@@ -731,7 +731,9 @@ export default function App() {
 
     const reasonText = returnForm.reason.trim() || "Barang cacat / kendala unit";
     const paidAmount =
-      targetInv.netPaid != null ? Number(targetInv.netPaid) : Number(targetInv.price) || 0;
+      targetInv.netPaid != null
+        ? Number(targetInv.netPaid)
+        : Number(targetInv.price) || 0;
 
     if (returnForm.returnType === "refund") {
       const finEntry = {
@@ -822,7 +824,9 @@ export default function App() {
         priceDiff: "",
         reason: "",
       });
-      showToast("Retur Refund 100% tercatat & masuk Pengeluaran.");
+      showToast(
+        "Retur Refund 100% tercatat; omzet, profit & kas diperbarui."
+      );
       return;
     }
 
@@ -844,7 +848,9 @@ export default function App() {
             category: "Selisih Tukar Unit",
             amount: Math.abs(diffVal),
             note:
-              (diffVal > 0 ? "Tambah bayar tukar unit " : "Kembalian selisih tukar unit ") +
+              (diffVal > 0
+                ? "Tambah bayar tukar unit "
+                : "Kembalian selisih tukar unit ") +
               targetInv.invoiceNo +
               " (" +
               replacementUnit.model +
@@ -1231,18 +1237,32 @@ export default function App() {
 
   const totalRevenue = useMemo(
     function () {
-      return data.sales.reduce(function (sum, s) {
+      const gross = data.sales.reduce(function (sum, s) {
         return sum + (Number(s.price) || 0);
       }, 0);
+      const refunded = data.sales.reduce(function (sum, s) {
+        if (s.returnStatus === "Refund 100%") {
+          return sum + (Number(s.price) || 0);
+        }
+        return sum;
+      }, 0);
+      return Math.max(0, gross - refunded);
     },
     [data.sales]
   );
 
   const totalProfit = useMemo(
     function () {
-      return data.sales.reduce(function (sum, s) {
+      const grossProfit = data.sales.reduce(function (sum, s) {
         return sum + (Number(s.profit) || 0);
       }, 0);
+      const refundedProfit = data.sales.reduce(function (sum, s) {
+        if (s.returnStatus === "Refund 100%") {
+          return sum + (Number(s.profit) || 0);
+        }
+        return sum;
+      }, 0);
+      return Math.max(0, grossProfit - refundedProfit);
     },
     [data.sales]
   );
@@ -2376,8 +2396,8 @@ export default function App() {
               <div>
                 <h2 className="text-xl font-bold">Retur Unit (Refund / Tukar)</h2>
                 <p className="text-xs text-gray-500 mt-1">
-                  Balikin dana 100% ke Pengeluaran atau ganti dengan unit lain
-                  yang Tersedia.
+                  Balikin dana 100% (mengurangi omzet, profit & masuk
+                  pengeluaran) atau ganti unit lain yang Tersedia.
                 </p>
               </div>
 
