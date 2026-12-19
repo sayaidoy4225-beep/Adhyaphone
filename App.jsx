@@ -7,6 +7,7 @@ import {
   CalendarClock,
   FileText,
   ShieldCheck,
+  RotateCcw,
   Users,
   UserCheck,
   Wallet,
@@ -42,6 +43,7 @@ const EMPTY_DATA = {
   invoices: [],
   warranties: [],
   preorders: [],
+  returns: [],
   suppliers: [],
   customers: [],
   finances: [],
@@ -198,7 +200,9 @@ function handlePrintInvoice(inv, storeInfo) {
     "<div class='sub'>Tanggal: " +
     inv.date +
     "</div>" +
-    "<span class='badge'>LUNAS</span>" +
+    "<span class='badge'>" +
+    (inv.returnStatus ? inv.returnStatus.toUpperCase() : "LUNAS") +
+    "</span>" +
     "</div></div>" +
     "<div class='body'>" +
     "<div class='meta'>" +
@@ -372,6 +376,14 @@ export default function App() {
     tradeInBattery: "85",
     tradeInValue: "",
     fromPoId: "",
+  });
+
+  const [returnForm, setReturnForm] = useState({
+    invoiceId: "",
+    returnType: "refund",
+    replacementUnitId: "",
+    priceDiff: "",
+    reason: "",
   });
 
   const [poForm, setPoForm] = useState({
@@ -705,6 +717,235 @@ export default function App() {
         invNo +
         (codVal > 0 ? " & biaya COD masuk Keuangan" : "")
     );
+  }
+
+  function handleProcessReturn(e) {
+    e.preventDefault();
+    const targetInv = data.invoices.find(function (inv) {
+      return inv.id === returnForm.invoiceId;
+    });
+    if (!targetInv) {
+      showToast("Pilih invoice transaksi yang diretur.");
+      return;
+    }
+
+    const reasonText = returnForm.reason.trim() || "Barang cacat / kendala unit";
+    const paidAmount =
+      targetInv.netPaid != null ? Number(targetInv.netPaid) : Number(targetInv.price) || 0;
+
+    if (returnForm.returnType === "refund") {
+      const finEntry = {
+        id: "FIN-RET-" + Date.now(),
+        date: getToday(),
+        type: "Pengeluaran",
+        category: "Retur Refund",
+        amount: paidAmount,
+        note:
+          "Refund 100% " +
+          targetInv.invoiceNo +
+          " (" +
+          targetInv.model +
+          " - " +
+          targetInv.customerName +
+          ")",
+      };
+
+      const returnRecord = {
+        id: "RET-" + Date.now(),
+        date: getToday(),
+        invoiceNo: targetInv.invoiceNo,
+        customerName: targetInv.customerName,
+        oldModel: targetInv.model,
+        oldImei: targetInv.imei,
+        type: "Refund 100%",
+        replacementModel: "-",
+        amountImpact: -paidAmount,
+        reason: reasonText,
+      };
+
+      setData(function (prev) {
+        const nextUnits = prev.units.map(function (u) {
+          if (u.id === targetInv.unitId || u.imei === targetInv.imei) {
+            return Object.assign({}, u, { status: "Retur" });
+          }
+          return u;
+        });
+
+        const nextInvoices = prev.invoices.map(function (inv) {
+          if (inv.id === targetInv.id) {
+            return Object.assign({}, inv, {
+              returnStatus: "Refund 100%",
+              warrantyStatus: "Diretur (Refund)",
+            });
+          }
+          return inv;
+        });
+
+        const nextSales = prev.sales.map(function (s) {
+          if (s.id === targetInv.id) {
+            return Object.assign({}, s, {
+              returnStatus: "Refund 100%",
+              warrantyStatus: "Diretur (Refund)",
+            });
+          }
+          return s;
+        });
+
+        const nextWarranties = (prev.warranties || []).map(function (w) {
+          if (w.id === targetInv.id) {
+            return Object.assign({}, w, { warrantyStatus: "Diretur (Refund)" });
+          }
+          return w;
+        });
+
+        return Object.assign({}, prev, {
+          units: nextUnits,
+          invoices: nextInvoices,
+          sales: nextSales,
+          warranties: nextWarranties,
+          finances: [finEntry].concat(prev.finances || []),
+          returns: [returnRecord].concat(prev.returns || []),
+        });
+      });
+
+      addLog(
+        "Retur Refund 100% " +
+          targetInv.invoiceNo +
+          " (" +
+          formatRupiah(paidAmount) +
+          ")"
+      );
+      setReturnForm({
+        invoiceId: "",
+        returnType: "refund",
+        replacementUnitId: "",
+        priceDiff: "",
+        reason: "",
+      });
+      showToast("Retur Refund 100% tercatat & masuk Pengeluaran.");
+      return;
+    }
+
+    const replacementUnit = data.units.find(function (u) {
+      return u.id === returnForm.replacementUnitId && u.status === "Tersedia";
+    });
+    if (!replacementUnit) {
+      showToast("Pilih unit pengganti yang berstatus Tersedia.");
+      return;
+    }
+
+    const diffVal = Number(returnForm.priceDiff) || 0;
+    const diffFinEntry =
+      diffVal !== 0
+        ? {
+            id: "FIN-TUKAR-" + Date.now(),
+            date: getToday(),
+            type: diffVal > 0 ? "Pemasukan" : "Pengeluaran",
+            category: "Selisih Tukar Unit",
+            amount: Math.abs(diffVal),
+            note:
+              (diffVal > 0 ? "Tambah bayar tukar unit " : "Kembalian selisih tukar unit ") +
+              targetInv.invoiceNo +
+              " (" +
+              replacementUnit.model +
+              ")",
+          }
+        : null;
+
+    const returnRecord = {
+      id: "RET-" + Date.now(),
+      date: getToday(),
+      invoiceNo: targetInv.invoiceNo,
+      customerName: targetInv.customerName,
+      oldModel: targetInv.model,
+      oldImei: targetInv.imei,
+      type: "Tukar Unit",
+      replacementModel: replacementUnit.model + " (" + replacementUnit.imei + ")",
+      amountImpact: diffVal,
+      reason: reasonText,
+    };
+
+    setData(function (prev) {
+      const nextUnits = prev.units.map(function (u) {
+        if (u.id === targetInv.unitId || u.imei === targetInv.imei) {
+          return Object.assign({}, u, { status: "Retur" });
+        }
+        if (u.id === replacementUnit.id) {
+          return Object.assign({}, u, { status: "Terjual" });
+        }
+        return u;
+      });
+
+      const nextInvoices = prev.invoices.map(function (inv) {
+        if (inv.id === targetInv.id) {
+          return Object.assign({}, inv, {
+            unitId: replacementUnit.id,
+            model: replacementUnit.model,
+            storage: replacementUnit.storage || inv.storage,
+            color: replacementUnit.color || inv.color,
+            imei: replacementUnit.imei,
+            returnStatus: "Tukar Unit",
+            warrantyStatus: "Tukar Unit",
+          });
+        }
+        return inv;
+      });
+
+      const nextSales = prev.sales.map(function (s) {
+        if (s.id === targetInv.id) {
+          return Object.assign({}, s, {
+            unitId: replacementUnit.id,
+            model: replacementUnit.model,
+            storage: replacementUnit.storage || s.storage,
+            color: replacementUnit.color || s.color,
+            imei: replacementUnit.imei,
+            returnStatus: "Tukar Unit",
+            warrantyStatus: "Tukar Unit",
+          });
+        }
+        return s;
+      });
+
+      const nextWarranties = (prev.warranties || []).map(function (w) {
+        if (w.id === targetInv.id) {
+          return Object.assign({}, w, {
+            model: replacementUnit.model,
+            imei: replacementUnit.imei,
+            warrantyStatus: "Tukar Unit",
+          });
+        }
+        return w;
+      });
+
+      return Object.assign({}, prev, {
+        units: nextUnits,
+        invoices: nextInvoices,
+        sales: nextSales,
+        warranties: nextWarranties,
+        finances: diffFinEntry
+          ? [diffFinEntry].concat(prev.finances || [])
+          : prev.finances || [],
+        returns: [returnRecord].concat(prev.returns || []),
+      });
+    });
+
+    addLog(
+      "Retur Tukar Unit " +
+        targetInv.invoiceNo +
+        " -> " +
+        replacementUnit.model +
+        " (" +
+        replacementUnit.imei +
+        ")"
+    );
+    setReturnForm({
+      invoiceId: "",
+      returnType: "refund",
+      replacementUnitId: "",
+      priceDiff: "",
+      reason: "",
+    });
+    showToast("Retur Tukar Unit berhasil diproses.");
   }
 
   function handleAddPreorder(e) {
@@ -1046,6 +1287,15 @@ export default function App() {
       (saleForm.isTradeIn ? Number(saleForm.tradeInValue) || 0 : 0)
   );
 
+  const selectedReturnInvoice = useMemo(
+    function () {
+      return data.invoices.find(function (inv) {
+        return inv.id === returnForm.invoiceId;
+      });
+    },
+    [data.invoices, returnForm.invoiceId]
+  );
+
   const menuItems = [
     { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },
     { id: "stok", label: "Stok iPhone", icon: Smartphone },
@@ -1054,6 +1304,7 @@ export default function App() {
     { id: "kasir", label: "Kasir & Jual", icon: ShoppingCart },
     { id: "invoice", label: "Invoice", icon: FileText },
     { id: "garansi", label: "Garansi", icon: ShieldCheck },
+    { id: "retur", label: "Retur", icon: RotateCcw },
     { id: "supplier", label: "Supplier", icon: Users },
     { id: "pelanggan", label: "Pelanggan", icon: UserCheck },
     { id: "keuangan", label: "Keuangan", icon: Wallet },
@@ -1468,6 +1719,8 @@ export default function App() {
                                   "px-2 py-0.5 rounded-full text-xs font-medium " +
                                   (u.status === "Tersedia"
                                     ? "bg-green-100 text-green-700"
+                                    : u.status === "Retur"
+                                    ? "bg-amber-100 text-amber-700"
                                     : "bg-gray-100 text-gray-600")
                                 }
                               >
@@ -1498,16 +1751,17 @@ export default function App() {
             <div className="space-y-4">
               <h2 className="text-xl font-bold">Checklist QC Unit</h2>
               <p className="text-xs text-gray-500">
-                Cek LCD/True Tone, Face ID/Touch ID, kamera, sinyal/IMEI,
-                speaker, tombol, dan Battery Health sebelum dijual.
+                Menampilkan unit yang masih Tersedia saja. Cek LCD/True Tone,
+                Face ID/Touch ID, kamera, sinyal/IMEI, speaker, tombol, dan
+                Battery Health sebelum dijual.
               </p>
               <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                {data.units.length === 0 ? (
+                {availableUnits.length === 0 ? (
                   <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada unit untuk di-QC.
+                    Belum ada unit tersedia untuk di-QC.
                   </p>
                 ) : (
-                  data.units.map(function (u) {
+                  availableUnits.map(function (u) {
                     return (
                       <div
                         key={u.id}
@@ -1983,7 +2237,14 @@ export default function App() {
                       {data.invoices.map(function (inv) {
                         return (
                           <tr key={inv.id} className="border-b last:border-0">
-                            <td className="py-2 font-medium">{inv.invoiceNo}</td>
+                            <td className="py-2 font-medium">
+                              <div>{inv.invoiceNo}</div>
+                              {inv.returnStatus && (
+                                <div className="text-[11px] text-amber-600 font-semibold">
+                                  {inv.returnStatus}
+                                </div>
+                              )}
+                            </td>
                             <td className="py-2">{inv.date}</td>
                             <td className="py-2">{inv.model}</td>
                             <td className="py-2">{inv.customerName}</td>
@@ -2099,6 +2360,233 @@ export default function App() {
                               >
                                 {st === "Aktif" ? "Tandai Klaim" : "Aktifkan"}
                               </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </div>
+          )}
+
+          {activeTab === "retur" && (
+            <div className="space-y-6">
+              <div>
+                <h2 className="text-xl font-bold">Retur Unit (Refund / Tukar)</h2>
+                <p className="text-xs text-gray-500 mt-1">
+                  Balikin dana 100% ke Pengeluaran atau ganti dengan unit lain
+                  yang Tersedia.
+                </p>
+              </div>
+
+              <form
+                onSubmit={handleProcessReturn}
+                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 max-w-xl"
+              >
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">
+                    Pilih Invoice Transaksi
+                  </label>
+                  <select
+                    value={returnForm.invoiceId}
+                    onChange={function (e) {
+                      setReturnForm(
+                        Object.assign({}, returnForm, {
+                          invoiceId: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  >
+                    <option value="">-- Pilih invoice --</option>
+                    {data.invoices.map(function (inv) {
+                      const paidVal =
+                        inv.netPaid != null ? inv.netPaid : inv.price;
+                      return (
+                        <option key={inv.id} value={inv.id}>
+                          {inv.invoiceNo} - {inv.model} ({inv.customerName}) -{" "}
+                          {formatRupiah(paidVal)}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </div>
+
+                {selectedReturnInvoice && (
+                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-1">
+                    <div>
+                      <span className="text-gray-500">Pembeli: </span>
+                      <span className="font-semibold">
+                        {selectedReturnInvoice.customerName}
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Unit Awal: </span>
+                      <span className="font-semibold">
+                        {selectedReturnInvoice.model} (IMEI:{" "}
+                        {selectedReturnInvoice.imei})
+                      </span>
+                    </div>
+                    <div>
+                      <span className="text-gray-500">Nominal Dibayar: </span>
+                      <span className="font-bold text-gray-900">
+                        {formatRupiah(
+                          selectedReturnInvoice.netPaid != null
+                            ? selectedReturnInvoice.netPaid
+                            : selectedReturnInvoice.price
+                        )}
+                      </span>
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">
+                    Jenis Retur
+                  </label>
+                  <select
+                    value={returnForm.returnType}
+                    onChange={function (e) {
+                      setReturnForm(
+                        Object.assign({}, returnForm, {
+                          returnType: e.target.value,
+                          replacementUnitId: "",
+                          priceDiff: "",
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  >
+                    <option value="refund">Balikin Duit 100% (Refund)</option>
+                    <option value="swap">Tukar Unit Pengganti</option>
+                  </select>
+                </div>
+
+                {returnForm.returnType === "swap" && (
+                  <div className="space-y-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        Pilih Unit Pengganti (Stok Tersedia)
+                      </label>
+                      <select
+                        value={returnForm.replacementUnitId}
+                        onChange={function (e) {
+                          setReturnForm(
+                            Object.assign({}, returnForm, {
+                              replacementUnitId: e.target.value,
+                            })
+                          );
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
+                      >
+                        <option value="">-- Pilih unit pengganti --</option>
+                        {availableUnits.map(function (u) {
+                          return (
+                            <option key={u.id} value={u.id}>
+                              {u.model} ({u.storage}) - {u.imei} -{" "}
+                              {formatRupiah(u.sellPrice)}
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        Selisih Harga (positif = pembeli tambah bayar, minus =
+                        kembalian ke pembeli)
+                      </label>
+                      <input
+                        type="number"
+                        placeholder="0 (mis. 200000 atau -150000)"
+                        value={returnForm.priceDiff}
+                        onChange={function (e) {
+                          setReturnForm(
+                            Object.assign({}, returnForm, {
+                              priceDiff: e.target.value,
+                            })
+                          );
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
+                      />
+                    </div>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">
+                    Alasan Retur / Kendala Unit
+                  </label>
+                  <input
+                    type="text"
+                    placeholder="Contoh: Face ID error / baterai drop / layar bermasalah"
+                    value={returnForm.reason}
+                    onChange={function (e) {
+                      setReturnForm(
+                        Object.assign({}, returnForm, {
+                          reason: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                </div>
+
+                <button
+                  type="submit"
+                  className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
+                >
+                  Proses Retur
+                </button>
+              </form>
+
+              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                <h3 className="font-semibold text-sm mb-3">Riwayat Retur</h3>
+                {(data.returns || []).length === 0 ? (
+                  <p className="text-sm text-gray-400 py-6 text-center">
+                    Belum ada riwayat retur.
+                  </p>
+                ) : (
+                  <table className="w-full text-sm">
+                    <thead>
+                      <tr className="text-left text-xs text-gray-500 border-b">
+                        <th className="pb-2">Tanggal</th>
+                        <th className="pb-2">Invoice</th>
+                        <th className="pb-2">Unit Awal</th>
+                        <th className="pb-2">Jenis</th>
+                        <th className="pb-2">Keterangan</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data.returns || []).map(function (r) {
+                        return (
+                          <tr key={r.id} className="border-b last:border-0">
+                            <td className="py-2">{r.date}</td>
+                            <td className="py-2 font-medium">{r.invoiceNo}</td>
+                            <td className="py-2">
+                              <div>{r.oldModel}</div>
+                              <div className="text-xs text-gray-500">
+                                {r.oldImei}
+                              </div>
+                            </td>
+                            <td className="py-2">
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                                {r.type}
+                              </span>
+                            </td>
+                            <td className="py-2 text-xs">
+                              <div>{r.reason}</div>
+                              {r.replacementModel && r.replacementModel !== "-" && (
+                                <div className="text-gray-600 mt-0.5">
+                                  Pengganti: {r.replacementModel}
+                                </div>
+                              )}
+                              {Number(r.amountImpact) !== 0 && (
+                                <div className="font-semibold mt-0.5">
+                                  Kas: {formatRupiah(r.amountImpact)}
+                                </div>
+                              )}
                             </td>
                           </tr>
                         );
@@ -2379,6 +2867,12 @@ export default function App() {
                   <span className="font-bold">{data.sales.length} Transaksi</span>
                 </div>
                 <div className="flex justify-between">
+                  <span className="text-gray-600">Total Retur</span>
+                  <span className="font-bold">
+                    {(data.returns || []).length} Retur
+                  </span>
+                </div>
+                <div className="flex justify-between">
                   <span className="text-gray-600">Total Omzet</span>
                   <span className="font-bold">{formatRupiah(totalRevenue)}</span>
                 </div>
@@ -2575,7 +3069,7 @@ export default function App() {
                 </div>
                 <p className="text-xs text-gray-500">
                   Menghapus seluruh stok, PO, penjualan, invoice, garansi,
-                  supplier, pelanggan, keuangan, dan log di browser ini.
+                  retur, supplier, pelanggan, keuangan, dan log di browser ini.
                 </p>
                 <button
                   type="button"
