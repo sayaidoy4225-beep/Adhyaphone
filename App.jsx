@@ -1333,10 +1333,14 @@ export default function App() {
     { id: "pengaturan", label: "Pengaturan & Log", icon: Settings },
   ];
 
+  const tabAnimStyle =
+    "@keyframes adhyaTabIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}.adhya-tab-enter{animation:adhyaTabIn 0.18s ease-out both}";
+
   if (!isLoggedIn) {
     return (
       <div className="min-h-screen bg-[#F5F5F7] flex items-center justify-center p-4">
-        <div className="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-gray-200 p-6">
+        <style>{tabAnimStyle}</style>
+        <div className="w-full max-w-sm bg-white rounded-2xl shadow-lg border border-gray-200 p-6 adhya-tab-enter">
           <div className="flex flex-col items-center mb-6">
             <div className="w-12 h-12 rounded-2xl bg-black text-white flex items-center justify-center mb-3">
               <Smartphone className="w-6 h-6" />
@@ -1383,9 +1387,10 @@ export default function App() {
 
   return (
     <div className="min-h-screen bg-[#F5F5F7] text-[#111111] flex">
+      <style>{tabAnimStyle}</style>
       {sidebarOpen && (
         <div
-          className="fixed inset-0 bg-black/40 z-30 md:hidden"
+          className="fixed inset-0 bg-black/40 z-30 md:hidden transition-opacity"
           onClick={function () {
             setSidebarOpen(false);
           }}
@@ -1430,7 +1435,7 @@ export default function App() {
                   setSidebarOpen(false);
                 }}
                 className={
-                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition " +
+                  "w-full flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-150 " +
                   (active
                     ? "bg-black text-white"
                     : "text-gray-700 hover:bg-gray-100")
@@ -1484,7 +1489,7 @@ export default function App() {
             onClick={function () {
               setActiveTab("kasir");
             }}
-            className="bg-black text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            className="bg-black text-white px-3 py-2 rounded-xl text-xs font-semibold flex items-center gap-1.5 shrink-0 transition active:scale-95"
           >
             <Plus className="w-4 h-4" />
             Transaksi Baru
@@ -1492,89 +1497,483 @@ export default function App() {
         </header>
 
         {toast && (
-          <div className="fixed bottom-4 right-4 z-50 bg-black text-white px-4 py-2.5 rounded-xl shadow-lg text-sm flex items-center gap-2">
+          <div className="fixed bottom-4 right-4 z-50 bg-black text-white px-4 py-2.5 rounded-xl shadow-lg text-sm flex items-center gap-2 adhya-tab-enter">
             <CheckCircle2 className="w-4 h-4 text-green-400" />
             {toast}
           </div>
         )}
 
         <main className="flex-1 p-4 md:p-6 max-w-6xl w-full mx-auto">
-          {activeTab === "dashboard" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-bold">Ringkasan Bisnis</h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Perhitungan otomatis real-time (data bersih)
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                <div className="bg-white p-4 rounded-2xl border border-gray-200">
-                  <div className="text-xs text-gray-500">Unit Tersedia</div>
-                  <div className="text-2xl font-bold mt-1">
-                    {availableUnits.length} Unit
-                  </div>
-                </div>
-                <div className="bg-white p-4 rounded-2xl border border-gray-200">
-                  <div className="text-xs text-gray-500">PO Aktif</div>
-                  <div className="text-2xl font-bold mt-1">
-                    {(data.preorders || []).filter(function (p) {
-                      return p.status !== "Selesai" && p.status !== "Batal";
-                    }).length}{" "}
-                    PO
-                  </div>
-                </div>
-                <div className="bg-white p-4 rounded-2xl border border-gray-200">
-                  <div className="text-xs text-gray-500">Total Omzet</div>
-                  <div className="text-lg font-bold mt-1">
-                    {formatRupiah(totalRevenue)}
-                  </div>
-                </div>
-                <div className="bg-white p-4 rounded-2xl border border-gray-200">
-                  <div className="text-xs text-gray-500">Total Profit</div>
-                  <div className="text-lg font-bold text-green-600 mt-1">
-                    {formatRupiah(totalProfit)}
-                  </div>
-                </div>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="font-semibold text-sm">Transaksi Terbaru</h3>
-                  <button
-                    onClick={function () {
-                      setActiveTab("stok");
-                    }}
-                    className="text-xs text-blue-600 font-medium"
-                  >
-                    + Tambah Unit
-                  </button>
-                </div>
-                {data.sales.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada transaksi penjualan.
+          <div key={activeTab} className="adhya-tab-enter">
+            {activeTab === "dashboard" && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold">Ringkasan Bisnis</h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Perhitungan otomatis real-time (data bersih)
                   </p>
-                ) : (
-                  <div className="overflow-x-auto">
+                </div>
+
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-white p-4 rounded-2xl border border-gray-200">
+                    <div className="text-xs text-gray-500">Unit Tersedia</div>
+                    <div className="text-2xl font-bold mt-1">
+                      {availableUnits.length} Unit
+                    </div>
+                  </div>
+                  <div className="bg-white p-4 rounded-2xl border border-gray-200">
+                    <div className="text-xs text-gray-500">PO Aktif</div>
+                    <div className="text-2xl font-bold mt-1">
+                      {(data.preorders || []).filter(function (p) {
+                        return p.status !== "Selesai" && p.status !== "Batal";
+                      }).length}{" "}
+                      PO
+                    </div>
+                  </div>
+                  <div className="bg-white p-4 rounded-2xl border border-gray-200">
+                    <div className="text-xs text-gray-500">Total Omzet</div>
+                    <div className="text-lg font-bold mt-1">
+                      {formatRupiah(totalRevenue)}
+                    </div>
+                  </div>
+                  <div className="bg-white p-4 rounded-2xl border border-gray-200">
+                    <div className="text-xs text-gray-500">Total Profit</div>
+                    <div className="text-lg font-bold text-green-600 mt-1">
+                      {formatRupiah(totalProfit)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                  <div className="flex items-center justify-between mb-3">
+                    <h3 className="font-semibold text-sm">Transaksi Terbaru</h3>
+                    <button
+                      onClick={function () {
+                        setActiveTab("stok");
+                      }}
+                      className="text-xs text-blue-600 font-medium"
+                    >
+                      + Tambah Unit
+                    </button>
+                  </div>
+                  {data.sales.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada transaksi penjualan.
+                    </p>
+                  ) : (
+                    <div className="overflow-x-auto">
+                      <table className="w-full text-sm">
+                        <thead>
+                          <tr className="text-left text-xs text-gray-500 border-b">
+                            <th className="pb-2">Invoice</th>
+                            <th className="pb-2">Model</th>
+                            <th className="pb-2">Pembeli</th>
+                            <th className="pb-2 text-right">Harga</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {data.sales.slice(0, 5).map(function (s) {
+                            return (
+                              <tr key={s.id} className="border-b last:border-0">
+                                <td className="py-2 font-medium">
+                                  {s.invoiceNo}
+                                </td>
+                                <td className="py-2">{s.model}</td>
+                                <td className="py-2">{s.customerName}</td>
+                                <td className="py-2 text-right font-semibold">
+                                  {formatRupiah(
+                                    s.netPaid != null ? s.netPaid : s.price
+                                  )}
+                                </td>
+                              </tr>
+                            );
+                          })}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "stok" && (
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold">Stok iPhone</h2>
+
+                <form
+                  onSubmit={handleAddUnit}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    placeholder="Model (mis. iPhone 13)"
+                    value={unitForm.model}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, { model: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <select
+                    value={unitForm.storage}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, { storage: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  >
+                    <option value="64GB">64GB</option>
+                    <option value="128GB">128GB</option>
+                    <option value="256GB">256GB</option>
+                    <option value="512GB">512GB</option>
+                    <option value="1TB">1TB</option>
+                  </select>
+                  <input
+                    type="text"
+                    placeholder="IMEI"
+                    value={unitForm.imei}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, { imei: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Warna"
+                    value={unitForm.color}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, { color: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Battery Health (%)"
+                    value={unitForm.battery}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, { battery: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Kondisi (mis. Mulus 98%)"
+                    value={unitForm.condition}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, {
+                          condition: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Harga Beli (Modal)"
+                    value={unitForm.buyPrice}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, {
+                          buyPrice: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Harga Jual"
+                    value={unitForm.sellPrice}
+                    onChange={function (e) {
+                      setUnitForm(
+                        Object.assign({}, unitForm, {
+                          sellPrice: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
+                  >
+                    Simpan Unit ke Stok
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                  {filteredUnits.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada stok unit.
+                    </p>
+                  ) : (
                     <table className="w-full text-sm">
                       <thead>
                         <tr className="text-left text-xs text-gray-500 border-b">
-                          <th className="pb-2">Invoice</th>
                           <th className="pb-2">Model</th>
-                          <th className="pb-2">Pembeli</th>
-                          <th className="pb-2 text-right">Harga</th>
+                          <th className="pb-2">IMEI</th>
+                          <th className="pb-2">BH</th>
+                          <th className="pb-2">Modal</th>
+                          <th className="pb-2">Jual</th>
+                          <th className="pb-2">Status</th>
+                          <th className="pb-2 text-right">Aksi</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {data.sales.slice(0, 5).map(function (s) {
+                        {filteredUnits.map(function (u) {
                           return (
-                            <tr key={s.id} className="border-b last:border-0">
-                              <td className="py-2 font-medium">{s.invoiceNo}</td>
-                              <td className="py-2">{s.model}</td>
-                              <td className="py-2">{s.customerName}</td>
-                              <td className="py-2 text-right font-semibold">
-                                {formatRupiah(
-                                  s.netPaid != null ? s.netPaid : s.price
+                            <tr key={u.id} className="border-b last:border-0">
+                              <td className="py-2 font-medium">
+                                <div>{u.model}</div>
+                                <div className="text-[11px] text-gray-500">
+                                  {u.storage} | {u.color || "-"} |{" "}
+                                  {u.condition || "-"}
+                                </div>
+                              </td>
+                              <td className="py-2 text-xs text-gray-500">
+                                {u.imei}
+                              </td>
+                              <td className="py-2">{u.battery}%</td>
+                              <td className="py-2">
+                                {formatRupiah(u.buyPrice)}
+                              </td>
+                              <td className="py-2 font-semibold">
+                                {formatRupiah(u.sellPrice)}
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={
+                                    "px-2 py-0.5 rounded-full text-xs font-medium " +
+                                    (u.status === "Tersedia"
+                                      ? "bg-green-100 text-green-700"
+                                      : u.status === "Retur"
+                                      ? "bg-amber-100 text-amber-700"
+                                      : "bg-gray-100 text-gray-600")
+                                  }
+                                >
+                                  {u.status}
+                                </span>
+                              </td>
+                              <td className="py-2 text-right">
+                                <button
+                                  onClick={function () {
+                                    handleDeleteUnit(u.id);
+                                  }}
+                                  className="text-red-500 p-1"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "qc" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Checklist QC Unit</h2>
+                <p className="text-xs text-gray-500">
+                  Menampilkan unit yang masih Tersedia saja. Cek LCD/True Tone,
+                  Face ID/Touch ID, kamera, sinyal/IMEI, speaker, tombol, dan
+                  Battery Health sebelum dijual.
+                </p>
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                  {availableUnits.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada unit tersedia untuk di-QC.
+                    </p>
+                  ) : (
+                    availableUnits.map(function (u) {
+                      return (
+                        <div
+                          key={u.id}
+                          className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
+                        >
+                          <div>
+                            <div className="font-medium text-sm">
+                              {u.model} ({u.storage})
+                            </div>
+                            <div className="text-xs text-gray-500">
+                              IMEI: {u.imei} | BH: {u.battery}% | Warna:{" "}
+                              {u.color || "-"}
+                            </div>
+                          </div>
+                          <button
+                            onClick={function () {
+                              handleToggleQC(u.id);
+                            }}
+                            className={
+                              "px-3 py-1.5 rounded-xl text-xs font-semibold " +
+                              (u.qcPassed
+                                ? "bg-green-100 text-green-700"
+                                : "bg-gray-100 text-gray-700")
+                            }
+                          >
+                            {u.qcPassed ? "Lulus QC" : "Tandai Lulus"}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "po" && (
+              <div className="space-y-6">
+                <h2 className="text-xl font-bold">Pre-Order (PO) & DP</h2>
+
+                <form
+                  onSubmit={handleAddPreorder}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    placeholder="Nama Pembeli"
+                    value={poForm.customerName}
+                    onChange={function (e) {
+                      setPoForm(
+                        Object.assign({}, poForm, {
+                          customerName: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="No. WA Pembeli"
+                    value={poForm.customerPhone}
+                    onChange={function (e) {
+                      setPoForm(
+                        Object.assign({}, poForm, {
+                          customerPhone: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Model iPhone Pesanan"
+                    value={poForm.model}
+                    onChange={function (e) {
+                      setPoForm(
+                        Object.assign({}, poForm, { model: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Estimasi Harga Total"
+                    value={poForm.targetPrice}
+                    onChange={function (e) {
+                      setPoForm(
+                        Object.assign({}, poForm, {
+                          targetPrice: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="number"
+                    placeholder="Nominal DP Masuk"
+                    value={poForm.dpAmount}
+                    onChange={function (e) {
+                      setPoForm(
+                        Object.assign({}, poForm, { dpAmount: e.target.value })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Simpan PO & DP
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                  {(data.preorders || []).length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada pesanan Pre-Order.
+                    </p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500 border-b">
+                          <th className="pb-2">Pembeli</th>
+                          <th className="pb-2">Unit Pesanan</th>
+                          <th className="pb-2">DP</th>
+                          <th className="pb-2">Sisa</th>
+                          <th className="pb-2">Status</th>
+                          <th className="pb-2 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(data.preorders || []).map(function (p) {
+                          return (
+                            <tr key={p.id} className="border-b last:border-0">
+                              <td className="py-2">
+                                <div className="font-medium">
+                                  {p.customerName}
+                                </div>
+                                <div className="text-xs text-gray-500">
+                                  {p.customerPhone}
+                                </div>
+                              </td>
+                              <td className="py-2">{p.model}</td>
+                              <td className="py-2 text-green-600 font-medium">
+                                {formatRupiah(p.dpAmount)}
+                              </td>
+                              <td className="py-2 font-semibold">
+                                {formatRupiah(p.remaining)}
+                              </td>
+                              <td className="py-2">
+                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
+                                  {p.status}
+                                </span>
+                              </td>
+                              <td className="py-2 text-right space-x-1.5 whitespace-nowrap">
+                                {p.status !== "Selesai" &&
+                                  p.status !== "Batal" && (
+                                    <button
+                                      type="button"
+                                      onClick={function () {
+                                        handleSendPoToKasir(p);
+                                      }}
+                                      className="px-2.5 py-1 rounded-lg bg-black text-white text-xs font-medium"
+                                    >
+                                      Ke Kasir
+                                    </button>
+                                  )}
+                                {p.status === "Menunggu Barang" && (
+                                  <button
+                                    type="button"
+                                    onClick={function () {
+                                      handleUpdatePoStatus(p.id, "Unit Ready");
+                                    }}
+                                    className="px-2 py-1 rounded-lg bg-blue-100 text-blue-700 text-xs"
+                                  >
+                                    Ready
+                                  </button>
                                 )}
                               </td>
                             </tr>
@@ -1582,1551 +1981,1203 @@ export default function App() {
                         })}
                       </tbody>
                     </table>
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "stok" && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-bold">Stok iPhone</h2>
-
-              <form
-                onSubmit={handleAddUnit}
-                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
-              >
-                <input
-                  type="text"
-                  placeholder="Model (mis. iPhone 13)"
-                  value={unitForm.model}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { model: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <select
-                  value={unitForm.storage}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { storage: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                >
-                  <option value="64GB">64GB</option>
-                  <option value="128GB">128GB</option>
-                  <option value="256GB">256GB</option>
-                  <option value="512GB">512GB</option>
-                  <option value="1TB">1TB</option>
-                </select>
-                <input
-                  type="text"
-                  placeholder="IMEI"
-                  value={unitForm.imei}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { imei: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Warna"
-                  value={unitForm.color}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { color: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Battery Health (%)"
-                  value={unitForm.battery}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { battery: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Kondisi (mis. Mulus 98%)"
-                  value={unitForm.condition}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { condition: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Harga Beli (Modal)"
-                  value={unitForm.buyPrice}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { buyPrice: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Harga Jual"
-                  value={unitForm.sellPrice}
-                  onChange={function (e) {
-                    setUnitForm(
-                      Object.assign({}, unitForm, { sellPrice: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
-                >
-                  Simpan Unit ke Stok
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
-                {filteredUnits.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada stok unit.
-                  </p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 border-b">
-                        <th className="pb-2">Model</th>
-                        <th className="pb-2">IMEI</th>
-                        <th className="pb-2">BH</th>
-                        <th className="pb-2">Modal</th>
-                        <th className="pb-2">Jual</th>
-                        <th className="pb-2">Status</th>
-                        <th className="pb-2 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {filteredUnits.map(function (u) {
-                        return (
-                          <tr key={u.id} className="border-b last:border-0">
-                            <td className="py-2 font-medium">
-                              <div>{u.model}</div>
-                              <div className="text-[11px] text-gray-500">
-                                {u.storage} | {u.color || "-"} |{" "}
-                                {u.condition || "-"}
-                              </div>
-                            </td>
-                            <td className="py-2 text-xs text-gray-500">
-                              {u.imei}
-                            </td>
-                            <td className="py-2">{u.battery}%</td>
-                            <td className="py-2">{formatRupiah(u.buyPrice)}</td>
-                            <td className="py-2 font-semibold">
-                              {formatRupiah(u.sellPrice)}
-                            </td>
-                            <td className="py-2">
-                              <span
-                                className={
-                                  "px-2 py-0.5 rounded-full text-xs font-medium " +
-                                  (u.status === "Tersedia"
-                                    ? "bg-green-100 text-green-700"
-                                    : u.status === "Retur"
-                                    ? "bg-amber-100 text-amber-700"
-                                    : "bg-gray-100 text-gray-600")
-                                }
-                              >
-                                {u.status}
-                              </span>
-                            </td>
-                            <td className="py-2 text-right">
-                              <button
-                                onClick={function () {
-                                  handleDeleteUnit(u.id);
-                                }}
-                                className="text-red-500 p-1"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "qc" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Checklist QC Unit</h2>
-              <p className="text-xs text-gray-500">
-                Menampilkan unit yang masih Tersedia saja. Cek LCD/True Tone,
-                Face ID/Touch ID, kamera, sinyal/IMEI, speaker, tombol, dan
-                Battery Health sebelum dijual.
-              </p>
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                {availableUnits.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada unit tersedia untuk di-QC.
-                  </p>
-                ) : (
-                  availableUnits.map(function (u) {
-                    return (
-                      <div
-                        key={u.id}
-                        className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
-                      >
-                        <div>
-                          <div className="font-medium text-sm">
-                            {u.model} ({u.storage})
-                          </div>
-                          <div className="text-xs text-gray-500">
-                            IMEI: {u.imei} | BH: {u.battery}% | Warna:{" "}
-                            {u.color || "-"}
-                          </div>
-                        </div>
-                        <button
-                          onClick={function () {
-                            handleToggleQC(u.id);
-                          }}
-                          className={
-                            "px-3 py-1.5 rounded-xl text-xs font-semibold " +
-                            (u.qcPassed
-                              ? "bg-green-100 text-green-700"
-                              : "bg-gray-100 text-gray-700")
-                          }
-                        >
-                          {u.qcPassed ? "Lulus QC" : "Tandai Lulus"}
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "po" && (
-            <div className="space-y-6">
-              <h2 className="text-xl font-bold">Pre-Order (PO) & DP</h2>
-
-              <form
-                onSubmit={handleAddPreorder}
-                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
-              >
-                <input
-                  type="text"
-                  placeholder="Nama Pembeli"
-                  value={poForm.customerName}
-                  onChange={function (e) {
-                    setPoForm(
-                      Object.assign({}, poForm, {
-                        customerName: e.target.value,
-                      })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="No. WA Pembeli"
-                  value={poForm.customerPhone}
-                  onChange={function (e) {
-                    setPoForm(
-                      Object.assign({}, poForm, {
-                        customerPhone: e.target.value,
-                      })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Model iPhone Pesanan"
-                  value={poForm.model}
-                  onChange={function (e) {
-                    setPoForm(
-                      Object.assign({}, poForm, { model: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Estimasi Harga Total"
-                  value={poForm.targetPrice}
-                  onChange={function (e) {
-                    setPoForm(
-                      Object.assign({}, poForm, { targetPrice: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="number"
-                  placeholder="Nominal DP Masuk"
-                  value={poForm.dpAmount}
-                  onChange={function (e) {
-                    setPoForm(
-                      Object.assign({}, poForm, { dpAmount: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
-                >
-                  Simpan PO & DP
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
-                {(data.preorders || []).length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada pesanan Pre-Order.
-                  </p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 border-b">
-                        <th className="pb-2">Pembeli</th>
-                        <th className="pb-2">Unit Pesanan</th>
-                        <th className="pb-2">DP</th>
-                        <th className="pb-2">Sisa</th>
-                        <th className="pb-2">Status</th>
-                        <th className="pb-2 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(data.preorders || []).map(function (p) {
-                        return (
-                          <tr key={p.id} className="border-b last:border-0">
-                            <td className="py-2">
-                              <div className="font-medium">{p.customerName}</div>
-                              <div className="text-xs text-gray-500">
-                                {p.customerPhone}
-                              </div>
-                            </td>
-                            <td className="py-2">{p.model}</td>
-                            <td className="py-2 text-green-600 font-medium">
-                              {formatRupiah(p.dpAmount)}
-                            </td>
-                            <td className="py-2 font-semibold">
-                              {formatRupiah(p.remaining)}
-                            </td>
-                            <td className="py-2">
-                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-gray-100 text-gray-700">
-                                {p.status}
-                              </span>
-                            </td>
-                            <td className="py-2 text-right space-x-1.5 whitespace-nowrap">
-                              {p.status !== "Selesai" &&
-                                p.status !== "Batal" && (
-                                  <button
-                                    type="button"
-                                    onClick={function () {
-                                      handleSendPoToKasir(p);
-                                    }}
-                                    className="px-2.5 py-1 rounded-lg bg-black text-white text-xs font-medium"
-                                  >
-                                    Ke Kasir
-                                  </button>
-                                )}
-                              {p.status === "Menunggu Barang" && (
-                                <button
-                                  type="button"
-                                  onClick={function () {
-                                    handleUpdatePoStatus(p.id, "Unit Ready");
-                                  }}
-                                  className="px-2 py-1 rounded-lg bg-blue-100 text-blue-700 text-xs"
-                                >
-                                  Ready
-                                </button>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "kasir" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Kasir & Penjualan</h2>
-              <form
-                onSubmit={handleCreateSale}
-                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 max-w-xl"
-              >
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    Pilih Unit Tersedia
-                  </label>
-                  <select
-                    value={saleForm.unitId}
-                    onChange={function (e) {
-                      const uid = e.target.value;
-                      const found = availableUnits.find(function (u) {
-                        return u.id === uid;
-                      });
-                      setSaleForm(
-                        Object.assign({}, saleForm, {
-                          unitId: uid,
-                          price:
-                            found && !saleForm.fromPoId
-                              ? String(found.sellPrice)
-                              : saleForm.price,
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  >
-                    <option value="">-- Pilih unit --</option>
-                    {availableUnits.map(function (u) {
-                      return (
-                        <option key={u.id} value={u.id}>
-                          {u.model} ({u.storage}) - {u.imei} -{" "}
-                          {formatRupiah(u.sellPrice)}
-                        </option>
-                      );
-                    })}
-                  </select>
+                  )}
                 </div>
+              </div>
+            )}
 
-                <input
-                  type="text"
-                  placeholder="Nama Pembeli"
-                  value={saleForm.customerName}
-                  onChange={function (e) {
-                    setSaleForm(
-                      Object.assign({}, saleForm, {
-                        customerName: e.target.value,
-                      })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="No. HP / WhatsApp Pembeli (mis. 0812...)"
-                  value={saleForm.customerPhone}
-                  onChange={function (e) {
-                    setSaleForm(
-                      Object.assign({}, saleForm, {
-                        customerPhone: e.target.value,
-                      })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
+            {activeTab === "kasir" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Kasir & Penjualan</h2>
+                <form
+                  onSubmit={handleCreateSale}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 max-w-xl"
+                >
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Pilih Unit Tersedia
+                    </label>
+                    <select
+                      value={saleForm.unitId}
+                      onChange={function (e) {
+                        const uid = e.target.value;
+                        const found = availableUnits.find(function (u) {
+                          return u.id === uid;
+                        });
+                        setSaleForm(
+                          Object.assign({}, saleForm, {
+                            unitId: uid,
+                            price:
+                              found && !saleForm.fromPoId
+                                ? String(found.sellPrice)
+                                : saleForm.price,
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    >
+                      <option value="">-- Pilih unit --</option>
+                      {availableUnits.map(function (u) {
+                        return (
+                          <option key={u.id} value={u.id}>
+                            {u.model} ({u.storage}) - {u.imei} -{" "}
+                            {formatRupiah(u.sellPrice)}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <select
-                    value={saleForm.paymentMethod}
-                    onChange={function (e) {
-                      setSaleForm(
-                        Object.assign({}, saleForm, {
-                          paymentMethod: e.target.value,
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  >
-                    <option value="Transfer">Transfer Bank</option>
-                    <option value="QRIS">QRIS</option>
-                    <option value="Cash">Tunai / Cash</option>
-                  </select>
                   <input
-                    type="number"
-                    placeholder="Garansi (hari)"
-                    value={saleForm.warrantyDays}
+                    type="text"
+                    placeholder="Nama Pembeli"
+                    value={saleForm.customerName}
                     onChange={function (e) {
                       setSaleForm(
                         Object.assign({}, saleForm, {
-                          warrantyDays: e.target.value,
+                          customerName: e.target.value,
                         })
                       );
                     }}
                     className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                   />
-                </div>
+                  <input
+                    type="text"
+                    placeholder="No. HP / WhatsApp Pembeli (mis. 0812...)"
+                    value={saleForm.customerPhone}
+                    onChange={function (e) {
+                      setSaleForm(
+                        Object.assign({}, saleForm, {
+                          customerPhone: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
 
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">
-                      Harga Unit
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="Harga Unit"
-                      value={saleForm.price}
-                      onChange={function (e) {
-                        setSaleForm(
-                          Object.assign({}, saleForm, { price: e.target.value })
-                        );
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-xs text-gray-600 mb-1">
-                      Potongan DP (jika ada)
-                    </label>
-                    <input
-                      type="number"
-                      placeholder="0"
-                      value={saleForm.dpAmount}
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <select
+                      value={saleForm.paymentMethod}
                       onChange={function (e) {
                         setSaleForm(
                           Object.assign({}, saleForm, {
-                            dpAmount: e.target.value,
+                            paymentMethod: e.target.value,
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    >
+                      <option value="Transfer">Transfer Bank</option>
+                      <option value="QRIS">QRIS</option>
+                      <option value="Cash">Tunai / Cash</option>
+                    </select>
+                    <input
+                      type="number"
+                      placeholder="Garansi (hari)"
+                      value={saleForm.warrantyDays}
+                      onChange={function (e) {
+                        setSaleForm(
+                          Object.assign({}, saleForm, {
+                            warrantyDays: e.target.value,
                           })
                         );
                       }}
                       className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                     />
                   </div>
-                </div>
 
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    Biaya Operasional COD (bensin, parkir, jalan - opsional)
-                  </label>
-                  <input
-                    type="number"
-                    placeholder="0 (otomatis masuk Pengeluaran di Keuangan)"
-                    value={saleForm.codExpense}
-                    onChange={function (e) {
-                      setSaleForm(
-                        Object.assign({}, saleForm, {
-                          codExpense: e.target.value,
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  />
-                </div>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        Harga Unit
+                      </label>
+                      <input
+                        type="number"
+                        placeholder="Harga Unit"
+                        value={saleForm.price}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              price: e.target.value,
+                            })
+                          );
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs text-gray-600 mb-1">
+                        Potongan DP (jika ada)
+                      </label>
+                      <input
+                        type="number"
+                        placeholder="0"
+                        value={saleForm.dpAmount}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              dpAmount: e.target.value,
+                            })
+                          );
+                        }}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                      />
+                    </div>
+                  </div>
 
-                <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
-                  <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Biaya Operasional COD (bensin, parkir, jalan - opsional)
+                    </label>
                     <input
-                      type="checkbox"
-                      checked={saleForm.isTradeIn}
+                      type="number"
+                      placeholder="0 (otomatis masuk Pengeluaran di Keuangan)"
+                      value={saleForm.codExpense}
                       onChange={function (e) {
                         setSaleForm(
                           Object.assign({}, saleForm, {
-                            isTradeIn: e.target.checked,
+                            codExpense: e.target.value,
                           })
                         );
                       }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
                     />
-                    <ArrowLeftRight className="w-4 h-4" />
-                    Tukar Tambah (Trade-In)
-                  </label>
-                  {saleForm.isTradeIn && (
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
-                      <input
-                        type="text"
-                        placeholder="Model HP Lama"
-                        value={saleForm.tradeInModel}
-                        onChange={function (e) {
-                          setSaleForm(
-                            Object.assign({}, saleForm, {
-                              tradeInModel: e.target.value,
-                            })
-                          );
-                        }}
-                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
-                      />
-                      <input
-                        type="text"
-                        placeholder="IMEI HP Lama"
-                        value={saleForm.tradeInImei}
-                        onChange={function (e) {
-                          setSaleForm(
-                            Object.assign({}, saleForm, {
-                              tradeInImei: e.target.value,
-                            })
-                          );
-                        }}
-                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
-                      />
-                      <input
-                        type="number"
-                        placeholder="BH HP Lama (%)"
-                        value={saleForm.tradeInBattery}
-                        onChange={function (e) {
-                          setSaleForm(
-                            Object.assign({}, saleForm, {
-                              tradeInBattery: e.target.value,
-                            })
-                          );
-                        }}
-                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
-                      />
-                      <input
-                        type="number"
-                        placeholder="Nilai Taksiran (Potongan)"
-                        value={saleForm.tradeInValue}
-                        onChange={function (e) {
-                          setSaleForm(
-                            Object.assign({}, saleForm, {
-                              tradeInValue: e.target.value,
-                            })
-                          );
-                        }}
-                        className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
-                      />
-                    </div>
-                  )}
-                </div>
-
-                <div className="p-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-gray-700">
-                    <Camera className="w-4 h-4" />
-                    Foto Pembeli (Wajib sebelum invoice diproses)
                   </div>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    onChange={handleBuyerPhotoChange}
-                    className="w-full text-xs"
-                  />
-                  {saleForm.buyerPhoto && (
-                    <img
-                      src={saleForm.buyerPhoto}
-                      alt="Preview Pembeli"
-                      className="w-24 h-24 object-cover rounded-xl border border-gray-300"
+
+                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
+                    <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={saleForm.isTradeIn}
+                        onChange={function (e) {
+                          setSaleForm(
+                            Object.assign({}, saleForm, {
+                              isTradeIn: e.target.checked,
+                            })
+                          );
+                        }}
+                      />
+                      <ArrowLeftRight className="w-4 h-4" />
+                      Tukar Tambah (Trade-In)
+                    </label>
+                    {saleForm.isTradeIn && (
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                        <input
+                          type="text"
+                          placeholder="Model HP Lama"
+                          value={saleForm.tradeInModel}
+                          onChange={function (e) {
+                            setSaleForm(
+                              Object.assign({}, saleForm, {
+                                tradeInModel: e.target.value,
+                              })
+                            );
+                          }}
+                          className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                        />
+                        <input
+                          type="text"
+                          placeholder="IMEI HP Lama"
+                          value={saleForm.tradeInImei}
+                          onChange={function (e) {
+                            setSaleForm(
+                              Object.assign({}, saleForm, {
+                                tradeInImei: e.target.value,
+                              })
+                            );
+                          }}
+                          className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                        />
+                        <input
+                          type="number"
+                          placeholder="BH HP Lama (%)"
+                          value={saleForm.tradeInBattery}
+                          onChange={function (e) {
+                            setSaleForm(
+                              Object.assign({}, saleForm, {
+                                tradeInBattery: e.target.value,
+                              })
+                            );
+                          }}
+                          className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                        />
+                        <input
+                          type="number"
+                          placeholder="Nilai Taksiran (Potongan)"
+                          value={saleForm.tradeInValue}
+                          onChange={function (e) {
+                            setSaleForm(
+                              Object.assign({}, saleForm, {
+                                tradeInValue: e.target.value,
+                              })
+                            );
+                          }}
+                          className="px-3 py-2 border border-gray-300 rounded-xl text-xs bg-white"
+                        />
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="p-3 rounded-xl border border-dashed border-gray-300 bg-gray-50 space-y-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-gray-700">
+                      <Camera className="w-4 h-4" />
+                      Foto Pembeli (Wajib sebelum invoice diproses)
+                    </div>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleBuyerPhotoChange}
+                      className="w-full text-xs"
                     />
-                  )}
-                </div>
-
-                <div className="flex justify-between items-center text-sm bg-gray-100 px-3 py-2 rounded-xl">
-                  <span className="text-gray-600">Total Dibayar Pembeli</span>
-                  <span className="font-bold">
-                    {formatRupiah(estimatedNetPay)}
-                  </span>
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
-                >
-                  Proses Transaksi & Buat Invoice
-                </button>
-              </form>
-            </div>
-          )}
-
-          {activeTab === "invoice" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Daftar Invoice</h2>
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
-                {data.invoices.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada invoice.
-                  </p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 border-b">
-                        <th className="pb-2">Invoice</th>
-                        <th className="pb-2">Tanggal</th>
-                        <th className="pb-2">Model</th>
-                        <th className="pb-2">Pembeli</th>
-                        <th className="pb-2 text-right">Total</th>
-                        <th className="pb-2 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {data.invoices.map(function (inv) {
-                        return (
-                          <tr key={inv.id} className="border-b last:border-0">
-                            <td className="py-2 font-medium">
-                              <div>{inv.invoiceNo}</div>
-                              {inv.returnStatus && (
-                                <div className="text-[11px] text-amber-600 font-semibold">
-                                  {inv.returnStatus}
-                                </div>
-                              )}
-                            </td>
-                            <td className="py-2">{inv.date}</td>
-                            <td className="py-2">{inv.model}</td>
-                            <td className="py-2">{inv.customerName}</td>
-                            <td className="py-2 text-right font-semibold">
-                              {formatRupiah(
-                                inv.netPaid != null ? inv.netPaid : inv.price
-                              )}
-                            </td>
-                            <td className="py-2 text-right space-x-2 whitespace-nowrap">
-                              <button
-                                type="button"
-                                onClick={function () {
-                                  handlePrintInvoice(inv, storeInfo);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
-                              >
-                                Cetak
-                              </button>
-                              <button
-                                type="button"
-                                onClick={function () {
-                                  handleSendWA(inv, storeInfo);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-green-600 text-white hover:bg-green-700 text-xs font-medium"
-                              >
-                                Kirim WA
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "garansi" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Garansi & Ketentuan Klaim</h2>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                <div className="font-semibold text-sm">
-                  Ketentuan Klaim Garansi (Ubah di Pengaturan)
-                </div>
-                <ul className="list-disc pl-5 space-y-1 text-xs text-gray-600 leading-relaxed">
-                  {currentTerms.map(function (term, idx) {
-                    return <li key={idx}>{term}</li>;
-                  })}
-                </ul>
-              </div>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
-                {warrantyList.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada data garansi.
-                  </p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 border-b">
-                        <th className="pb-2">Invoice</th>
-                        <th className="pb-2">Model & IMEI</th>
-                        <th className="pb-2">Pembeli</th>
-                        <th className="pb-2">Berlaku s/d</th>
-                        <th className="pb-2">Status</th>
-                        <th className="pb-2 text-right">Aksi</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {warrantyList.map(function (w) {
-                        const st = w.warrantyStatus || "Aktif";
-                        const endDate = getWarrantyEndDate(
-                          w.date,
-                          w.warrantyDays
-                        );
-                        return (
-                          <tr key={w.id} className="border-b last:border-0">
-                            <td className="py-2 font-medium">{w.invoiceNo}</td>
-                            <td className="py-2">
-                              <div>{w.model}</div>
-                              <div className="text-xs text-gray-500">
-                                {w.imei}
-                              </div>
-                            </td>
-                            <td className="py-2">{w.customerName}</td>
-                            <td className="py-2">
-                              <div>{endDate}</div>
-                              <div className="text-xs text-gray-500">
-                                ({w.warrantyDays} Hari)
-                              </div>
-                            </td>
-                            <td className="py-2">
-                              <span
-                                className={
-                                  "px-2 py-0.5 rounded-full text-xs font-medium " +
-                                  (st === "Aktif"
-                                    ? "bg-green-100 text-green-700"
-                                    : "bg-amber-100 text-amber-700")
-                                }
-                              >
-                                {st}
-                              </span>
-                            </td>
-                            <td className="py-2 text-right">
-                              <button
-                                type="button"
-                                onClick={function () {
-                                  handleToggleWarrantyClaim(w.id);
-                                }}
-                                className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
-                              >
-                                {st === "Aktif" ? "Tandai Klaim" : "Aktifkan"}
-                              </button>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "retur" && (
-            <div className="space-y-6">
-              <div>
-                <h2 className="text-xl font-bold">Retur Unit (Refund / Tukar)</h2>
-                <p className="text-xs text-gray-500 mt-1">
-                  Balikin dana 100% (mengurangi omzet, profit & masuk
-                  pengeluaran) atau ganti unit lain yang Tersedia.
-                </p>
-              </div>
-
-              <form
-                onSubmit={handleProcessReturn}
-                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 max-w-xl"
-              >
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    Pilih Invoice Transaksi
-                  </label>
-                  <select
-                    value={returnForm.invoiceId}
-                    onChange={function (e) {
-                      setReturnForm(
-                        Object.assign({}, returnForm, {
-                          invoiceId: e.target.value,
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  >
-                    <option value="">-- Pilih invoice --</option>
-                    {data.invoices.map(function (inv) {
-                      const paidVal =
-                        inv.netPaid != null ? inv.netPaid : inv.price;
-                      return (
-                        <option key={inv.id} value={inv.id}>
-                          {inv.invoiceNo} - {inv.model} ({inv.customerName}) -{" "}
-                          {formatRupiah(paidVal)}
-                        </option>
-                      );
-                    })}
-                  </select>
-                </div>
-
-                {selectedReturnInvoice && (
-                  <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-1">
-                    <div>
-                      <span className="text-gray-500">Pembeli: </span>
-                      <span className="font-semibold">
-                        {selectedReturnInvoice.customerName}
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-gray-500">Unit Awal: </span>
-                      <span className="font-semibold">
-                        {selectedReturnInvoice.model} (IMEI:{" "}
-                        {selectedReturnInvoice.imei})
-                      </span>
-                    </div>
-                    <div>
-                      <span className="text-gray-500">Nominal Dibayar: </span>
-                      <span className="font-bold text-gray-900">
-                        {formatRupiah(
-                          selectedReturnInvoice.netPaid != null
-                            ? selectedReturnInvoice.netPaid
-                            : selectedReturnInvoice.price
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                )}
-
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    Jenis Retur
-                  </label>
-                  <select
-                    value={returnForm.returnType}
-                    onChange={function (e) {
-                      setReturnForm(
-                        Object.assign({}, returnForm, {
-                          returnType: e.target.value,
-                          replacementUnitId: "",
-                          priceDiff: "",
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  >
-                    <option value="refund">Balikin Duit 100% (Refund)</option>
-                    <option value="swap">Tukar Unit Pengganti</option>
-                  </select>
-                </div>
-
-                {returnForm.returnType === "swap" && (
-                  <div className="space-y-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        Pilih Unit Pengganti (Stok Tersedia)
-                      </label>
-                      <select
-                        value={returnForm.replacementUnitId}
-                        onChange={function (e) {
-                          setReturnForm(
-                            Object.assign({}, returnForm, {
-                              replacementUnitId: e.target.value,
-                            })
-                          );
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
-                      >
-                        <option value="">-- Pilih unit pengganti --</option>
-                        {availableUnits.map(function (u) {
-                          return (
-                            <option key={u.id} value={u.id}>
-                              {u.model} ({u.storage}) - {u.imei} -{" "}
-                              {formatRupiah(u.sellPrice)}
-                            </option>
-                          );
-                        })}
-                      </select>
-                    </div>
-                    <div>
-                      <label className="block text-xs text-gray-600 mb-1">
-                        Selisih Harga (positif = pembeli tambah bayar, minus =
-                        kembalian ke pembeli)
-                      </label>
-                      <input
-                        type="number"
-                        placeholder="0 (mis. 200000 atau -150000)"
-                        value={returnForm.priceDiff}
-                        onChange={function (e) {
-                          setReturnForm(
-                            Object.assign({}, returnForm, {
-                              priceDiff: e.target.value,
-                            })
-                          );
-                        }}
-                        className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
+                    {saleForm.buyerPhoto && (
+                      <img
+                        src={saleForm.buyerPhoto}
+                        alt="Preview Pembeli"
+                        className="w-24 h-24 object-cover rounded-xl border border-gray-300"
                       />
-                    </div>
+                    )}
                   </div>
-                )}
 
-                <div>
-                  <label className="block text-xs text-gray-600 mb-1">
-                    Alasan Retur / Kendala Unit
-                  </label>
-                  <input
-                    type="text"
-                    placeholder="Contoh: Face ID error / baterai drop / layar bermasalah"
-                    value={returnForm.reason}
-                    onChange={function (e) {
-                      setReturnForm(
-                        Object.assign({}, returnForm, {
-                          reason: e.target.value,
-                        })
-                      );
-                    }}
-                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
-                >
-                  Proses Retur
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
-                <h3 className="font-semibold text-sm mb-3">Riwayat Retur</h3>
-                {(data.returns || []).length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada riwayat retur.
-                  </p>
-                ) : (
-                  <table className="w-full text-sm">
-                    <thead>
-                      <tr className="text-left text-xs text-gray-500 border-b">
-                        <th className="pb-2">Tanggal</th>
-                        <th className="pb-2">Invoice</th>
-                        <th className="pb-2">Unit Awal</th>
-                        <th className="pb-2">Jenis</th>
-                        <th className="pb-2">Keterangan</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {(data.returns || []).map(function (r) {
-                        return (
-                          <tr key={r.id} className="border-b last:border-0">
-                            <td className="py-2">{r.date}</td>
-                            <td className="py-2 font-medium">{r.invoiceNo}</td>
-                            <td className="py-2">
-                              <div>{r.oldModel}</div>
-                              <div className="text-xs text-gray-500">
-                                {r.oldImei}
-                              </div>
-                            </td>
-                            <td className="py-2">
-                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
-                                {r.type}
-                              </span>
-                            </td>
-                            <td className="py-2 text-xs">
-                              <div>{r.reason}</div>
-                              {r.replacementModel && r.replacementModel !== "-" && (
-                                <div className="text-gray-600 mt-0.5">
-                                  Pengganti: {r.replacementModel}
-                                </div>
-                              )}
-                              {Number(r.amountImpact) !== 0 && (
-                                <div className="font-semibold mt-0.5">
-                                  Kas: {formatRupiah(r.amountImpact)}
-                                </div>
-                              )}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "supplier" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Supplier</h2>
-              <form
-                onSubmit={handleAddSupplier}
-                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
-              >
-                <input
-                  type="text"
-                  placeholder="Nama Supplier / Toko"
-                  value={supplierForm.name}
-                  onChange={function (e) {
-                    setSupplierForm(
-                      Object.assign({}, supplierForm, { name: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="No. WA / Kontak"
-                  value={supplierForm.phone}
-                  onChange={function (e) {
-                    setSupplierForm(
-                      Object.assign({}, supplierForm, { phone: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Asal / Kota"
-                  value={supplierForm.origin}
-                  onChange={function (e) {
-                    setSupplierForm(
-                      Object.assign({}, supplierForm, {
-                        origin: e.target.value,
-                      })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
-                >
-                  Tambah Supplier
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4">
-                {(data.suppliers || []).length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada data supplier.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {(data.suppliers || []).map(function (s) {
-                      return (
-                        <div
-                          key={s.id}
-                          className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
-                        >
-                          <div>
-                            <div className="font-medium">{s.name}</div>
-                            <div className="text-xs text-gray-500">
-                              {s.phone} | {s.origin}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={function () {
-                              handleDeleteSupplier(s.id);
-                            }}
-                            className="text-red-500 p-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
+                  <div className="flex justify-between items-center text-sm bg-gray-100 px-3 py-2 rounded-xl">
+                    <span className="text-gray-600">Total Dibayar Pembeli</span>
+                    <span className="font-bold">
+                      {formatRupiah(estimatedNetPay)}
+                    </span>
                   </div>
-                )}
-              </div>
-            </div>
-          )}
 
-          {activeTab === "pelanggan" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Pelanggan</h2>
-              <form
-                onSubmit={handleAddCustomer}
-                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
-              >
-                <input
-                  type="text"
-                  placeholder="Nama Pelanggan"
-                  value={customerForm.name}
-                  onChange={function (e) {
-                    setCustomerForm(
-                      Object.assign({}, customerForm, { name: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="No. WhatsApp"
-                  value={customerForm.phone}
-                  onChange={function (e) {
-                    setCustomerForm(
-                      Object.assign({}, customerForm, { phone: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
-                >
-                  Tambah Pelanggan
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4">
-                {(data.customers || []).length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada data pelanggan.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {(data.customers || []).map(function (c) {
-                      return (
-                        <div
-                          key={c.id}
-                          className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
-                        >
-                          <div>
-                            <div className="font-medium">{c.name}</div>
-                            <div className="text-xs text-gray-500">
-                              {c.phone} | {c.note}
-                            </div>
-                          </div>
-                          <button
-                            type="button"
-                            onClick={function () {
-                              handleDeleteCustomer(c.id);
-                            }}
-                            className="text-red-500 p-1"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "keuangan" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Keuangan</h2>
-              <form
-                onSubmit={handleAddFinance}
-                className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
-              >
-                <select
-                  value={financeForm.type}
-                  onChange={function (e) {
-                    setFinanceForm(
-                      Object.assign({}, financeForm, { type: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                >
-                  <option value="Pemasukan">Pemasukan</option>
-                  <option value="Pengeluaran">Pengeluaran</option>
-                </select>
-                <input
-                  type="number"
-                  placeholder="Nominal"
-                  value={financeForm.amount}
-                  onChange={function (e) {
-                    setFinanceForm(
-                      Object.assign({}, financeForm, {
-                        amount: e.target.value,
-                      })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Keterangan"
-                  value={financeForm.note}
-                  onChange={function (e) {
-                    setFinanceForm(
-                      Object.assign({}, financeForm, { note: e.target.value })
-                    );
-                  }}
-                  className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
-                >
-                  Catat
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4">
-                {data.finances.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada catatan keuangan.
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {data.finances.map(function (f) {
-                      return (
-                        <div
-                          key={f.id}
-                          className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
-                        >
-                          <div>
-                            <div className="font-medium">{f.note}</div>
-                            <div className="text-xs text-gray-500">
-                              {f.date} | {f.type}
-                              {f.category ? " (" + f.category + ")" : ""}
-                            </div>
-                          </div>
-                          <div
-                            className={
-                              "font-semibold " +
-                              (f.type === "Pemasukan"
-                                ? "text-green-600"
-                                : "text-red-600")
-                            }
-                          >
-                            {f.type === "Pemasukan" ? "+" : "-"}{" "}
-                            {formatRupiah(f.amount)}
-                          </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "laporan" && (
-            <div className="space-y-4">
-              <h2 className="text-xl font-bold">Laporan Singkat</h2>
-              <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2 text-sm">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Total Unit Terdaftar</span>
-                  <span className="font-bold">{data.units.length} Unit</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Unit Tersedia</span>
-                  <span className="font-bold">{availableUnits.length} Unit</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Total Penjualan</span>
-                  <span className="font-bold">{data.sales.length} Transaksi</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Total Retur</span>
-                  <span className="font-bold">
-                    {(data.returns || []).length} Retur
-                  </span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Total Omzet</span>
-                  <span className="font-bold">{formatRupiah(totalRevenue)}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Estimasi Laba Bersih</span>
-                  <span className="font-bold text-green-600">
-                    {formatRupiah(totalProfit)}
-                  </span>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {activeTab === "opname" && (
-            <div className="space-y-4">
-              <div>
-                <h2 className="text-xl font-bold">Stock Opname</h2>
-                <p className="text-xs text-gray-500">
-                  Cocokkan fisik unit tersedia: {opnameCheckedIds.length} /{" "}
-                  {availableUnits.length} unit cocok
-                </p>
-              </div>
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                {availableUnits.length === 0 ? (
-                  <p className="text-sm text-gray-400 py-6 text-center">
-                    Belum ada unit tersedia untuk di-opname.
-                  </p>
-                ) : (
-                  availableUnits.map(function (u) {
-                    const checked = opnameCheckedIds.includes(u.id);
-                    return (
-                      <div
-                        key={u.id}
-                        className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
-                      >
-                        <div>
-                          <div className="font-medium text-sm">{u.model}</div>
-                          <div className="text-xs text-gray-500">
-                            IMEI: {u.imei}
-                          </div>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={function () {
-                            toggleOpnameItem(u.id);
-                          }}
-                          className={
-                            "px-3 py-1.5 rounded-xl text-xs font-semibold " +
-                            (checked
-                              ? "bg-green-100 text-green-700"
-                              : "bg-gray-100 text-gray-700")
-                          }
-                        >
-                          {checked ? "Cocok (Fisik Ada)" : "Cek Fisik"}
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </div>
-          )}
-
-          {activeTab === "pengaturan" && (
-            <div className="space-y-6 max-w-2xl">
-              <h2 className="text-xl font-bold">Pengaturan & Log</h2>
-
-              <form
-                onSubmit={handleSaveStoreProfile}
-                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"
-              >
-                <div className="font-semibold text-sm">
-                  Profil Toko (Tampil di Invoice)
-                </div>
-                <input
-                  type="text"
-                  placeholder="Alamat Toko"
-                  value={storeForm.storeAddress}
-                  onChange={function (e) {
-                    setStoreForm(
-                      Object.assign({}, storeForm, {
-                        storeAddress: e.target.value,
-                      })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="Nomor HP / WhatsApp Toko"
-                  value={storeForm.storePhone}
-                  onChange={function (e) {
-                    setStoreForm(
-                      Object.assign({}, storeForm, {
-                        storePhone: e.target.value,
-                      })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <input
-                  type="text"
-                  placeholder="URL Logo Adhya Phone (opsional)"
-                  value={storeForm.storeLogoUrl}
-                  onChange={function (e) {
-                    setStoreForm(
-                      Object.assign({}, storeForm, {
-                        storeLogoUrl: e.target.value,
-                      })
-                    );
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white px-4 py-2 rounded-xl text-sm font-semibold"
-                >
-                  Simpan Profil Toko
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
-                <div className="font-semibold text-sm">
-                  Ubah Ketentuan Klaim Garansi
-                </div>
-                <div className="space-y-2">
-                  {currentTerms.map(function (term, idx) {
-                    return (
-                      <div
-                        key={idx}
-                        className="flex items-start justify-between gap-2 text-xs bg-gray-50 p-2.5 rounded-xl"
-                      >
-                        <span>
-                          {idx + 1}. {term}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={function () {
-                            handleDeleteWarrantyTerm(idx);
-                          }}
-                          className="text-red-500 shrink-0"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    );
-                  })}
-                </div>
-                <form onSubmit={handleAddWarrantyTerm} className="flex gap-2">
-                  <input
-                    type="text"
-                    placeholder="Tambah poin ketentuan baru..."
-                    value={newTermInput}
-                    onChange={function (e) {
-                      setNewTermInput(e.target.value);
-                    }}
-                    className="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-xs"
-                  />
                   <button
                     type="submit"
-                    className="bg-black text-white px-3 py-2 rounded-xl text-xs font-semibold"
+                    className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
                   >
-                    Tambah
+                    Proses Transaksi & Buat Invoice
                   </button>
                 </form>
               </div>
+            )}
 
-              <form
-                onSubmit={handleChangePin}
-                className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"
-              >
-                <div className="font-semibold text-sm">Ubah PIN Login</div>
-                <input
-                  type="password"
-                  inputMode="numeric"
-                  placeholder="PIN Baru (minimal 4 angka)"
-                  value={newPin}
-                  onChange={function (e) {
-                    setNewPin(e.target.value);
-                  }}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
-                />
-                <button
-                  type="submit"
-                  className="bg-black text-white px-4 py-2 rounded-xl text-sm font-semibold"
-                >
-                  Simpan PIN Baru
-                </button>
-              </form>
-
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
-                <div className="font-semibold text-sm text-red-600">
-                  Reset Semua Data
+            {activeTab === "invoice" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Daftar Invoice</h2>
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                  {data.invoices.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada invoice.
+                    </p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500 border-b">
+                          <th className="pb-2">Invoice</th>
+                          <th className="pb-2">Tanggal</th>
+                          <th className="pb-2">Model</th>
+                          <th className="pb-2">Pembeli</th>
+                          <th className="pb-2 text-right">Total</th>
+                          <th className="pb-2 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {data.invoices.map(function (inv) {
+                          return (
+                            <tr key={inv.id} className="border-b last:border-0">
+                              <td className="py-2 font-medium">
+                                <div>{inv.invoiceNo}</div>
+                                {inv.returnStatus && (
+                                  <div className="text-[11px] text-amber-600 font-semibold">
+                                    {inv.returnStatus}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2">{inv.date}</td>
+                              <td className="py-2">{inv.model}</td>
+                              <td className="py-2">{inv.customerName}</td>
+                              <td className="py-2 text-right font-semibold">
+                                {formatRupiah(
+                                  inv.netPaid != null ? inv.netPaid : inv.price
+                                )}
+                              </td>
+                              <td className="py-2 text-right space-x-2 whitespace-nowrap">
+                                <button
+                                  type="button"
+                                  onClick={function () {
+                                    handlePrintInvoice(inv, storeInfo);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
+                                >
+                                  Cetak
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={function () {
+                                    handleSendWA(inv, storeInfo);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-green-600 text-white hover:bg-green-700 text-xs font-medium"
+                                >
+                                  Kirim WA
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
-                <p className="text-xs text-gray-500">
-                  Menghapus seluruh stok, PO, penjualan, invoice, garansi,
-                  retur, supplier, pelanggan, keuangan, dan log di browser ini.
-                </p>
-                <button
-                  type="button"
-                  onClick={handleResetAllData}
-                  className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2"
-                >
-                  <RefreshCw className="w-4 h-4" />
-                  Hapus & Reset ke Nol
-                </button>
               </div>
+            )}
 
-              <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
-                <div className="font-semibold text-sm">Log Aktivitas</div>
-                {(data.logs || []).length === 0 ? (
-                  <p className="text-xs text-gray-400 py-4 text-center">
-                    Belum ada log aktivitas.
+            {activeTab === "garansi" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Garansi & Ketentuan Klaim</h2>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                  <div className="font-semibold text-sm">
+                    Ketentuan Klaim Garansi (Ubah di Pengaturan)
+                  </div>
+                  <ul className="list-disc pl-5 space-y-1 text-xs text-gray-600 leading-relaxed">
+                    {currentTerms.map(function (term, idx) {
+                      return <li key={idx}>{term}</li>;
+                    })}
+                  </ul>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                  {warrantyList.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada data garansi.
+                    </p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500 border-b">
+                          <th className="pb-2">Invoice</th>
+                          <th className="pb-2">Model & IMEI</th>
+                          <th className="pb-2">Pembeli</th>
+                          <th className="pb-2">Berlaku s/d</th>
+                          <th className="pb-2">Status</th>
+                          <th className="pb-2 text-right">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {warrantyList.map(function (w) {
+                          const st = w.warrantyStatus || "Aktif";
+                          const endDate = getWarrantyEndDate(
+                            w.date,
+                            w.warrantyDays
+                          );
+                          return (
+                            <tr key={w.id} className="border-b last:border-0">
+                              <td className="py-2 font-medium">{w.invoiceNo}</td>
+                              <td className="py-2">
+                                <div>{w.model}</div>
+                                <div className="text-xs text-gray-500">
+                                  {w.imei}
+                                </div>
+                              </td>
+                              <td className="py-2">{w.customerName}</td>
+                              <td className="py-2">
+                                <div>{endDate}</div>
+                                <div className="text-xs text-gray-500">
+                                  ({w.warrantyDays} Hari)
+                                </div>
+                              </td>
+                              <td className="py-2">
+                                <span
+                                  className={
+                                    "px-2 py-0.5 rounded-full text-xs font-medium " +
+                                    (st === "Aktif"
+                                      ? "bg-green-100 text-green-700"
+                                      : "bg-amber-100 text-amber-700")
+                                  }
+                                >
+                                  {st}
+                                </span>
+                              </td>
+                              <td className="py-2 text-right">
+                                <button
+                                  type="button"
+                                  onClick={function () {
+                                    handleToggleWarrantyClaim(w.id);
+                                  }}
+                                  className="px-2.5 py-1 rounded-lg bg-gray-100 hover:bg-gray-200 text-xs font-medium"
+                                >
+                                  {st === "Aktif"
+                                    ? "Tandai Klaim"
+                                    : "Aktifkan"}
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "retur" && (
+              <div className="space-y-6">
+                <div>
+                  <h2 className="text-xl font-bold">
+                    Retur Unit (Refund / Tukar)
+                  </h2>
+                  <p className="text-xs text-gray-500 mt-1">
+                    Balikin dana 100% (mengurangi omzet, profit & masuk
+                    pengeluaran) atau ganti unit lain yang Tersedia.
                   </p>
-                ) : (
-                  <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
-                    {(data.logs || []).map(function (l) {
+                </div>
+
+                <form
+                  onSubmit={handleProcessReturn}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3 max-w-xl"
+                >
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Pilih Invoice Transaksi
+                    </label>
+                    <select
+                      value={returnForm.invoiceId}
+                      onChange={function (e) {
+                        setReturnForm(
+                          Object.assign({}, returnForm, {
+                            invoiceId: e.target.value,
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    >
+                      <option value="">-- Pilih invoice --</option>
+                      {data.invoices.map(function (inv) {
+                        const paidVal =
+                          inv.netPaid != null ? inv.netPaid : inv.price;
+                        return (
+                          <option key={inv.id} value={inv.id}>
+                            {inv.invoiceNo} - {inv.model} ({inv.customerName}) -{" "}
+                            {formatRupiah(paidVal)}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </div>
+
+                  {selectedReturnInvoice && (
+                    <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 text-xs space-y-1">
+                      <div>
+                        <span className="text-gray-500">Pembeli: </span>
+                        <span className="font-semibold">
+                          {selectedReturnInvoice.customerName}
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Unit Awal: </span>
+                        <span className="font-semibold">
+                          {selectedReturnInvoice.model} (IMEI:{" "}
+                          {selectedReturnInvoice.imei})
+                        </span>
+                      </div>
+                      <div>
+                        <span className="text-gray-500">Nominal Dibayar: </span>
+                        <span className="font-bold text-gray-900">
+                          {formatRupiah(
+                            selectedReturnInvoice.netPaid != null
+                              ? selectedReturnInvoice.netPaid
+                              : selectedReturnInvoice.price
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Jenis Retur
+                    </label>
+                    <select
+                      value={returnForm.returnType}
+                      onChange={function (e) {
+                        setReturnForm(
+                          Object.assign({}, returnForm, {
+                            returnType: e.target.value,
+                            replacementUnitId: "",
+                            priceDiff: "",
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    >
+                      <option value="refund">
+                        Balikin Duit 100% (Refund)
+                      </option>
+                      <option value="swap">Tukar Unit Pengganti</option>
+                    </select>
+                  </div>
+
+                  {returnForm.returnType === "swap" && (
+                    <div className="space-y-3 p-3 rounded-xl bg-gray-50 border border-gray-200">
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">
+                          Pilih Unit Pengganti (Stok Tersedia)
+                        </label>
+                        <select
+                          value={returnForm.replacementUnitId}
+                          onChange={function (e) {
+                            setReturnForm(
+                              Object.assign({}, returnForm, {
+                                replacementUnitId: e.target.value,
+                              })
+                            );
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
+                        >
+                          <option value="">-- Pilih unit pengganti --</option>
+                          {availableUnits.map(function (u) {
+                            return (
+                              <option key={u.id} value={u.id}>
+                                {u.model} ({u.storage}) - {u.imei} -{" "}
+                                {formatRupiah(u.sellPrice)}
+                              </option>
+                            );
+                          })}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-xs text-gray-600 mb-1">
+                          Selisih Harga (positif = pembeli tambah bayar, minus =
+                          kembalian ke pembeli)
+                        </label>
+                        <input
+                          type="number"
+                          placeholder="0 (mis. 200000 atau -150000)"
+                          value={returnForm.priceDiff}
+                          onChange={function (e) {
+                            setReturnForm(
+                              Object.assign({}, returnForm, {
+                                priceDiff: e.target.value,
+                              })
+                            );
+                          }}
+                          className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm bg-white"
+                        />
+                      </div>
+                    </div>
+                  )}
+
+                  <div>
+                    <label className="block text-xs text-gray-600 mb-1">
+                      Alasan Retur / Kendala Unit
+                    </label>
+                    <input
+                      type="text"
+                      placeholder="Contoh: Face ID error / baterai drop / layar bermasalah"
+                      value={returnForm.reason}
+                      onChange={function (e) {
+                        setReturnForm(
+                          Object.assign({}, returnForm, {
+                            reason: e.target.value,
+                          })
+                        );
+                      }}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    className="w-full bg-black text-white py-2.5 rounded-xl text-sm font-semibold"
+                  >
+                    Proses Retur
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 overflow-x-auto">
+                  <h3 className="font-semibold text-sm mb-3">Riwayat Retur</h3>
+                  {(data.returns || []).length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada riwayat retur.
+                    </p>
+                  ) : (
+                    <table className="w-full text-sm">
+                      <thead>
+                        <tr className="text-left text-xs text-gray-500 border-b">
+                          <th className="pb-2">Tanggal</th>
+                          <th className="pb-2">Invoice</th>
+                          <th className="pb-2">Unit Awal</th>
+                          <th className="pb-2">Jenis</th>
+                          <th className="pb-2">Keterangan</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {(data.returns || []).map(function (r) {
+                          return (
+                            <tr key={r.id} className="border-b last:border-0">
+                              <td className="py-2">{r.date}</td>
+                              <td className="py-2 font-medium">
+                                {r.invoiceNo}
+                              </td>
+                              <td className="py-2">
+                                <div>{r.oldModel}</div>
+                                <div className="text-xs text-gray-500">
+                                  {r.oldImei}
+                                </div>
+                              </td>
+                              <td className="py-2">
+                                <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-amber-100 text-amber-700">
+                                  {r.type}
+                                </span>
+                              </td>
+                              <td className="py-2 text-xs">
+                                <div>{r.reason}</div>
+                                {r.replacementModel &&
+                                  r.replacementModel !== "-" && (
+                                    <div className="text-gray-600 mt-0.5">
+                                      Pengganti: {r.replacementModel}
+                                    </div>
+                                  )}
+                                {Number(r.amountImpact) !== 0 && (
+                                  <div className="font-semibold mt-0.5">
+                                    Kas: {formatRupiah(r.amountImpact)}
+                                  </div>
+                                )}
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "supplier" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Supplier</h2>
+                <form
+                  onSubmit={handleAddSupplier}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
+                >
+                  <input
+                    type="text"
+                    placeholder="Nama Supplier / Toko"
+                    value={supplierForm.name}
+                    onChange={function (e) {
+                      setSupplierForm(
+                        Object.assign({}, supplierForm, {
+                          name: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="No. WA / Kontak"
+                    value={supplierForm.phone}
+                    onChange={function (e) {
+                      setSupplierForm(
+                        Object.assign({}, supplierForm, {
+                          phone: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Asal / Kota"
+                    value={supplierForm.origin}
+                    onChange={function (e) {
+                      setSupplierForm(
+                        Object.assign({}, supplierForm, {
+                          origin: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Tambah Supplier
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                  {(data.suppliers || []).length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada data supplier.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(data.suppliers || []).map(function (s) {
+                        return (
+                          <div
+                            key={s.id}
+                            className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
+                          >
+                            <div>
+                              <div className="font-medium">{s.name}</div>
+                              <div className="text-xs text-gray-500">
+                                {s.phone} | {s.origin}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={function () {
+                                handleDeleteSupplier(s.id);
+                              }}
+                              className="text-red-500 p-1"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "pelanggan" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Pelanggan</h2>
+                <form
+                  onSubmit={handleAddCustomer}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-3 gap-3"
+                >
+                  <input
+                    type="text"
+                    placeholder="Nama Pelanggan"
+                    value={customerForm.name}
+                    onChange={function (e) {
+                      setCustomerForm(
+                        Object.assign({}, customerForm, {
+                          name: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="No. WhatsApp"
+                    value={customerForm.phone}
+                    onChange={function (e) {
+                      setCustomerForm(
+                        Object.assign({}, customerForm, {
+                          phone: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Tambah Pelanggan
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                  {(data.customers || []).length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada data pelanggan.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {(data.customers || []).map(function (c) {
+                        return (
+                          <div
+                            key={c.id}
+                            className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
+                          >
+                            <div>
+                              <div className="font-medium">{c.name}</div>
+                              <div className="text-xs text-gray-500">
+                                {c.phone} | {c.note}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={function () {
+                                handleDeleteCustomer(c.id);
+                              }}
+                              className="text-red-500 p-1"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "keuangan" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Keuangan</h2>
+                <form
+                  onSubmit={handleAddFinance}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 grid grid-cols-1 md:grid-cols-4 gap-3"
+                >
+                  <select
+                    value={financeForm.type}
+                    onChange={function (e) {
+                      setFinanceForm(
+                        Object.assign({}, financeForm, {
+                          type: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  >
+                    <option value="Pemasukan">Pemasukan</option>
+                    <option value="Pengeluaran">Pengeluaran</option>
+                  </select>
+                  <input
+                    type="number"
+                    placeholder="Nominal"
+                    value={financeForm.amount}
+                    onChange={function (e) {
+                      setFinanceForm(
+                        Object.assign({}, financeForm, {
+                          amount: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Keterangan"
+                    value={financeForm.note}
+                    onChange={function (e) {
+                      setFinanceForm(
+                        Object.assign({}, financeForm, {
+                          note: e.target.value,
+                        })
+                      );
+                    }}
+                    className="px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Catat
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4">
+                  {data.finances.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada catatan keuangan.
+                    </p>
+                  ) : (
+                    <div className="space-y-2">
+                      {data.finances.map(function (f) {
+                        return (
+                          <div
+                            key={f.id}
+                            className="flex items-center justify-between border-b last:border-0 pb-2 text-sm"
+                          >
+                            <div>
+                              <div className="font-medium">{f.note}</div>
+                              <div className="text-xs text-gray-500">
+                                {f.date} | {f.type}
+                                {f.category ? " (" + f.category + ")" : ""}
+                              </div>
+                            </div>
+                            <div
+                              className={
+                                "font-semibold " +
+                                (f.type === "Pemasukan"
+                                  ? "text-green-600"
+                                  : "text-red-600")
+                              }
+                            >
+                              {f.type === "Pemasukan" ? "+" : "-"}{" "}
+                              {formatRupiah(f.amount)}
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "laporan" && (
+              <div className="space-y-4">
+                <h2 className="text-xl font-bold">Laporan Singkat</h2>
+                <div className="bg-white rounded-2xl border border-gray-200 p-5 space-y-2 text-sm">
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Total Unit Terdaftar</span>
+                    <span className="font-bold">{data.units.length} Unit</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Unit Tersedia</span>
+                    <span className="font-bold">
+                      {availableUnits.length} Unit
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Total Penjualan</span>
+                    <span className="font-bold">
+                      {data.sales.length} Transaksi
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Total Retur</span>
+                    <span className="font-bold">
+                      {(data.returns || []).length} Retur
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Total Omzet</span>
+                    <span className="font-bold">
+                      {formatRupiah(totalRevenue)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-gray-600">Estimasi Laba Bersih</span>
+                    <span className="font-bold text-green-600">
+                      {formatRupiah(totalProfit)}
+                    </span>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {activeTab === "opname" && (
+              <div className="space-y-4">
+                <div>
+                  <h2 className="text-xl font-bold">Stock Opname</h2>
+                  <p className="text-xs text-gray-500">
+                    Cocokkan fisik unit tersedia: {opnameCheckedIds.length} /{" "}
+                    {availableUnits.length} unit cocok
+                  </p>
+                </div>
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                  {availableUnits.length === 0 ? (
+                    <p className="text-sm text-gray-400 py-6 text-center">
+                      Belum ada unit tersedia untuk di-opname.
+                    </p>
+                  ) : (
+                    availableUnits.map(function (u) {
+                      const checked = opnameCheckedIds.includes(u.id);
                       return (
                         <div
-                          key={l.id}
-                          className="flex items-center justify-between border-b last:border-0 pb-1.5"
+                          key={u.id}
+                          className="flex items-center justify-between p-3 rounded-xl border border-gray-100"
                         >
-                          <span>{l.action}</span>
-                          <span className="text-gray-400 shrink-0 ml-2">
-                            {l.date}
+                          <div>
+                            <div className="font-medium text-sm">{u.model}</div>
+                            <div className="text-xs text-gray-500">
+                              IMEI: {u.imei}
+                            </div>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={function () {
+                              toggleOpnameItem(u.id);
+                            }}
+                            className={
+                              "px-3 py-1.5 rounded-xl text-xs font-semibold " +
+                              (checked
+                                ? "bg-green-100 text-green-700"
+                                : "bg-gray-100 text-gray-700")
+                            }
+                          >
+                            {checked ? "Cocok (Fisik Ada)" : "Cek Fisik"}
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </div>
+            )}
+
+            {activeTab === "pengaturan" && (
+              <div className="space-y-6 max-w-2xl">
+                <h2 className="text-xl font-bold">Pengaturan & Log</h2>
+
+                <form
+                  onSubmit={handleSaveStoreProfile}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"
+                >
+                  <div className="font-semibold text-sm">
+                    Profil Toko (Tampil di Invoice)
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="Alamat Toko"
+                    value={storeForm.storeAddress}
+                    onChange={function (e) {
+                      setStoreForm(
+                        Object.assign({}, storeForm, {
+                          storeAddress: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="Nomor HP / WhatsApp Toko"
+                    value={storeForm.storePhone}
+                    onChange={function (e) {
+                      setStoreForm(
+                        Object.assign({}, storeForm, {
+                          storePhone: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <input
+                    type="text"
+                    placeholder="URL Logo Adhya Phone (opsional)"
+                    value={storeForm.storeLogoUrl}
+                    onChange={function (e) {
+                      setStoreForm(
+                        Object.assign({}, storeForm, {
+                          storeLogoUrl: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white px-4 py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Simpan Profil Toko
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+                  <div className="font-semibold text-sm">
+                    Ubah Ketentuan Klaim Garansi
+                  </div>
+                  <div className="space-y-2">
+                    {currentTerms.map(function (term, idx) {
+                      return (
+                        <div
+                          key={idx}
+                          className="flex items-start justify-between gap-2 text-xs bg-gray-50 p-2.5 rounded-xl"
+                        >
+                          <span>
+                            {idx + 1}. {term}
                           </span>
+                          <button
+                            type="button"
+                            onClick={function () {
+                              handleDeleteWarrantyTerm(idx);
+                            }}
+                            className="text-red-500 shrink-0"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
                         </div>
                       );
                     })}
                   </div>
-                )}
+                  <form onSubmit={handleAddWarrantyTerm} className="flex gap-2">
+                    <input
+                      type="text"
+                      placeholder="Tambah poin ketentuan baru..."
+                      value={newTermInput}
+                      onChange={function (e) {
+                        setNewTermInput(e.target.value);
+                      }}
+                      className="flex-1 px-3 py-2 border border-gray-300 rounded-xl text-xs"
+                    />
+                    <button
+                      type="submit"
+                      className="bg-black text-white px-3 py-2 rounded-xl text-xs font-semibold"
+                    >
+                      Tambah
+                    </button>
+                  </form>
+                </div>
+
+                <form
+                  onSubmit={handleChangePin}
+                  className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3"
+                >
+                  <div className="font-semibold text-sm">Ubah PIN Login</div>
+                  <input
+                    type="password"
+                    inputMode="numeric"
+                    placeholder="PIN Baru (minimal 4 angka)"
+                    value={newPin}
+                    onChange={function (e) {
+                      setNewPin(e.target.value);
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                  <button
+                    type="submit"
+                    className="bg-black text-white px-4 py-2 rounded-xl text-sm font-semibold"
+                  >
+                    Simpan PIN Baru
+                  </button>
+                </form>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-3">
+                  <div className="font-semibold text-sm text-red-600">
+                    Reset Semua Data
+                  </div>
+                  <p className="text-xs text-gray-500">
+                    Menghapus seluruh stok, PO, penjualan, invoice, garansi,
+                    retur, supplier, pelanggan, keuangan, dan log di browser
+                    ini.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleResetAllData}
+                    className="bg-red-600 text-white px-4 py-2 rounded-xl text-sm font-semibold flex items-center gap-2"
+                  >
+                    <RefreshCw className="w-4 h-4" />
+                    Hapus & Reset ke Nol
+                  </button>
+                </div>
+
+                <div className="bg-white rounded-2xl border border-gray-200 p-4 space-y-2">
+                  <div className="font-semibold text-sm">Log Aktivitas</div>
+                  {(data.logs || []).length === 0 ? (
+                    <p className="text-xs text-gray-400 py-4 text-center">
+                      Belum ada log aktivitas.
+                    </p>
+                  ) : (
+                    <div className="space-y-1.5 max-h-60 overflow-y-auto text-xs">
+                      {(data.logs || []).map(function (l) {
+                        return (
+                          <div
+                            key={l.id}
+                            className="flex items-center justify-between border-b last:border-0 pb-1.5"
+                          >
+                            <span>{l.action}</span>
+                            <span className="text-gray-400 shrink-0 ml-2">
+                              {l.date}
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               </div>
-            </div>
-          )}
+            )}
+          </div>
         </main>
       </div>
     </div>
