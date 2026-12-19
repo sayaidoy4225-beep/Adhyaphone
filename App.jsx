@@ -362,6 +362,7 @@ export default function App() {
     customerPhone: "",
     price: "",
     dpAmount: "",
+    codExpense: "",
     paymentMethod: "Transfer",
     warrantyDays: "30",
     buyerPhoto: "",
@@ -553,6 +554,7 @@ export default function App() {
 
     const salePrice = Number(saleForm.price) || selectedUnit.sellPrice || 0;
     const dpVal = Number(saleForm.dpAmount) || 0;
+    const codVal = Number(saleForm.codExpense) || 0;
     const tradeVal = saleForm.isTradeIn
       ? Number(saleForm.tradeInValue) || 0
       : 0;
@@ -575,6 +577,7 @@ export default function App() {
       buyPrice: selectedUnit.buyPrice,
       price: salePrice,
       dpAmount: dpVal,
+      codExpense: codVal,
       netPaid: netPaid,
       profit: profit,
       paymentMethod: saleForm.paymentMethod || "Transfer",
@@ -585,6 +588,25 @@ export default function App() {
       tradeInImei: saleForm.isTradeIn ? saleForm.tradeInImei : "",
       tradeInValue: tradeVal,
     };
+
+    const codFinEntry =
+      codVal > 0
+        ? {
+            id: "FIN-COD-" + Date.now(),
+            date: getToday(),
+            type: "Pengeluaran",
+            category: "Operasional COD",
+            amount: codVal,
+            note:
+              "Biaya COD " +
+              selectedUnit.model +
+              " (" +
+              (saleForm.customerName || "Umum") +
+              " - " +
+              invNo +
+              ")",
+          }
+        : null;
 
     const tradeInUnit =
       saleForm.isTradeIn && saleForm.tradeInModel
@@ -643,6 +665,9 @@ export default function App() {
         sales: [newSale].concat(prev.sales),
         invoices: [newSale].concat(prev.invoices),
         warranties: [newSale].concat(prev.warranties || []),
+        finances: codFinEntry
+          ? [codFinEntry].concat(prev.finances || [])
+          : prev.finances || [],
         preorders: nextPreorders,
         customers: newCustomer
           ? [newCustomer].concat(prev.customers || [])
@@ -651,13 +676,20 @@ export default function App() {
       });
     });
 
-    addLog("Penjualan " + invNo + " - " + selectedUnit.model);
+    addLog(
+      "Penjualan " +
+        invNo +
+        " - " +
+        selectedUnit.model +
+        (codVal > 0 ? " (Biaya COD: " + formatRupiah(codVal) + ")" : "")
+    );
     setSaleForm({
       unitId: "",
       customerName: "",
       customerPhone: "",
       price: "",
       dpAmount: "",
+      codExpense: "",
       paymentMethod: "Transfer",
       warrantyDays: "30",
       buyerPhoto: "",
@@ -668,7 +700,11 @@ export default function App() {
       tradeInValue: "",
       fromPoId: "",
     });
-    showToast("Transaksi berhasil dicatat: " + invNo);
+    showToast(
+      "Transaksi tercatat: " +
+        invNo +
+        (codVal > 0 ? " & biaya COD masuk Keuangan" : "")
+    );
   }
 
   function handleAddPreorder(e) {
@@ -1793,6 +1829,25 @@ export default function App() {
                   </div>
                 </div>
 
+                <div>
+                  <label className="block text-xs text-gray-600 mb-1">
+                    Biaya Operasional COD (bensin, parkir, jalan - opsional)
+                  </label>
+                  <input
+                    type="number"
+                    placeholder="0 (otomatis masuk Pengeluaran di Keuangan)"
+                    value={saleForm.codExpense}
+                    onChange={function (e) {
+                      setSaleForm(
+                        Object.assign({}, saleForm, {
+                          codExpense: e.target.value,
+                        })
+                      );
+                    }}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-xl text-sm"
+                  />
+                </div>
+
                 <div className="p-3 rounded-xl bg-gray-50 border border-gray-200 space-y-3">
                   <label className="flex items-center gap-2 text-sm font-semibold cursor-pointer">
                     <input
@@ -2284,6 +2339,7 @@ export default function App() {
                             <div className="font-medium">{f.note}</div>
                             <div className="text-xs text-gray-500">
                               {f.date} | {f.type}
+                              {f.category ? " (" + f.category + ")" : ""}
                             </div>
                           </div>
                           <div
